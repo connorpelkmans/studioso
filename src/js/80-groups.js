@@ -3293,6 +3293,7 @@
         <p style="margin:0">Send the link, or have them type the code in Studyboard: Flashcards › ${narrowSm() ? "Import" : "Share or Import"} › Enter a Share Code.</p>
         <div class="grp-code-big" aria-label="Share code">${esc(row.code)}</div>
         ${link ? `<div class="grp-link"><input type="text" readonly value="${esc(link)}" aria-label="Share link" id="grpLinkIn"><button type="button" class="btn small" id="grpCopyLink">Copy Link</button></div>` : `<p class="mini" style="margin:0">Send the code. To get links here too, share a deck or send an invite once from the Studyboard website.</p>`}
+        <div class="cs-card cs-ask" id="grpAsk" hidden></div>
         <p class="mini" style="margin:0">Shared ${esc(ago(row.updated_at, 1))} with ${plural(row.card_count, "card")}.</p>
         ${window.SBSHARE ? SBSHARE.libRow(d, row.code) : ""}
         ${changed ? `<div class="grp-note">You've changed this deck since you shared it. Update the shared copy so new people get the latest cards.</div>` : ""}
@@ -3301,9 +3302,11 @@
         <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn${changed ? " primary" : ""}" id="grpUpd"${changed ? "" : " hidden"}>Update Shared Copy</button>${changed ? "" : `<button type="button" class="btn primary" id="grpSend">Send</button>`}</div></form>`);
       // nothing changed: Update appears only if the practice-quiz choice is changed
       const wqBox = $("#grpWithQ"); if (wqBox && !changed) wqBox.addEventListener("change", () => { $("#grpUpd").hidden = wqBox.checked === withQ; });
-      const cl = $("#grpCopyLink"); if (cl) cl.addEventListener("click", () => copyText(link, "Link copied"));
+      // once it's been sent: a study group for the course, if there isn't one (97-course-setup.js)
+      const askGroup = () => { if (window.SBSETUP) SBSETUP.afterShare(d, $("#grpAsk")); };
+      const cl = $("#grpCopyLink"); if (cl) cl.addEventListener("click", () => { copyText(link, "Link copied"); askGroup(); });
       const li = $("#grpLinkIn"); if (li) li.addEventListener("focus", () => li.select());
-      const sd = $("#grpSend"); if (sd) sd.addEventListener("click", () => sendText(d.name, `${myFirst() ? myFirst() + " shared" : "Here are"} the flashcards "${d.name}" (${plural(d.cards.length, "card")}) on Studyboard. Study them free${link ? "" : ` with the code ${row.code}`}${link ? ` (or use the code ${row.code})` : ""}.`, link));
+      const sd = $("#grpSend"); if (sd) sd.addEventListener("click", async () => { await sendText(d.name, `${myFirst() ? myFirst() + " shared" : "Here are"} the flashcards "${d.name}" (${plural(d.cards.length, "card")}) on Studyboard. Study them free${link ? "" : ` with the code ${row.code}`}${link ? ` (or use the code ${row.code})` : ""}.`, link); askGroup(); });
       $("#grpUpd").addEventListener("click", e => { const wq = !!($("#grpWithQ") || {}).checked; if (!$("#shRights")) { openSheet(`<form class="sheet">${head("Update Shared Copy")}<div class="sheet-body">${picNote(d, "link")}${rightsBox()}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit id="grpUpd2">Update</button></div></form>`, () => { if (!rightsOk()) return false; doShare(d, wq, $("#grpUpd2")); return false; }); return; } if (!rightsOk()) return; doShare(d, wq, e.currentTarget); });
       $("#grpStop").addEventListener("click", () => confirmSheet("Stop Sharing?", stopText(d.name, row.code), "Stop Sharing", () => stopShare(row.code)));
     });
@@ -4925,6 +4928,7 @@ html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::aft
     // load a group's members (names, colours, companions) when the group page hasn't yet
     // force: ask again even when the list is already here (someone may have joined since)
     loadMembers: async (gid, force) => { if (!gid || !online()) return false; if (!force && (S.members[gid] || []).length) return false; try { const ms = await api.members([gid]); if (ms && ms.length) { S.members[gid] = ms; return true; } } catch (e) {} return false; },
+    groupsReady: async () => { if (!Array.isArray(S.groups)) await loadGroups(); },
     groups: () => (Array.isArray(S.groups) ? S.groups : []).map(g => ({id: g.id, name: g.name, kind: g.kind || "study", course: g.course || ""}))};
   hook("boot", () => {
     try {

@@ -2325,7 +2325,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .pro-card .dk-ahead{margin-top:18px}
 .dk-ahead .fh-stack{position:relative}
 .dk-ahead .fh-stack em{position:absolute;left:0;right:0;bottom:calc(var(--h) + 2px);font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
-.dk-wl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.dk-wl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
 .dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dk-wc .mini{flex:none;color:var(--muted)}

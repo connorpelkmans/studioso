@@ -3,6 +3,8 @@
    then its due dates, from the school's own site (&sync=canvas) or a syllabus (&syllabus=1). The link is
    ?setup=<school key>/<course key>. The school site finds the course by its code, so it isn't added twice. Nothing is added
    until the student says so on the sheet, no account is needed, and a course or set they already have isn't added twice.
+   ?keep=<share code>&r=<marks> saves one set flipped through on its page: the deck, in its course, with the cards they missed
+   ready to review. They pressed Save there, so it's added straight away (with an Undo).
    Once the course has due dates, its page offers a study group for the class (one card, until it's used or closed). */
 (() => {
   const PEND = "sb:courseSetup", DONE = "sb:courseSetups", MAX = 12;
@@ -32,13 +34,22 @@
     const rev = r => /\b(review|final|midterm|cumulative)\b/i.test(r.name || "") ? 1 : 0;
     return (rows || []).filter(r => r && r.code).slice().sort((a, b) => rev(b) - rev(a) || String(a.name).localeCompare(String(b.name))).slice(0, max);
   }
+  // The marks from a set's page: 1 knew it, 0 missed it, - not marked, one for each card ("" for anything else)
+  const csMarks = v => /^[01-]{1,2000}$/.test(String(v || "")) ? String(v) : "";
+  // {card id: 1 | 0} for the cards the page showed (picture cards aren't on it). A set changed since then has no marks to trust
+  function csMarked(cards, marks){
+    const on = (cards || []).filter(c => c && !c.img && (c.front || c.back)).slice(0, 2000), out = {};
+    if (!marks || on.length !== marks.length) return out;
+    on.forEach((c, i) => { if (marks[i] !== "-" && c.id) out[c.id] = Number(marks[i]); });
+    return out;
+  }
   /*CS-END*/
   const rd = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
   const wr = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const G = () => (window.SBGROUPS && SBGROUPS.share) || null;
   const nOf = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const can = () => !inPreview() && !!window.SBSHARE && SBSHARE.can();
-  function take(){ const p = rd(PEND); if (p && p.course && Date.now() - p.at < 864e5) return p; if (p) wr(PEND, null); return null; }
+  function take(){ const p = rd(PEND); if (p && (p.course || p.keep) && Date.now() - p.at < 864e5) return p; if (p) wr(PEND, null); return null; }
   const pending = () => can() && !!take();
   const SITES = ["canvas", "brightspace", "blackboard", "moodle"];
   // The school site a link asks for, when it isn't connected yet
@@ -49,18 +60,21 @@
   const mine = () => dlg.open && !!dlg.querySelector(".cs-sheet");
   const shell = (label, body, foot) => openSheet(`<form class="sheet cs-sheet">${head(`Set Up ${label}`)}<div class="sheet-body">${body}</div><div class="sheet-foot">${foot}</div></form>`, () => false);
   const closeBtn = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>`;
+  // A published set by its code, or null when it's gone or empty
+  async function getSet(r){
+    const x = await SBSHARE.T.rpc("get_public_share", {p_code: r.code}), row = Array.isArray(x) ? x[0] : x, q = row && row.kind !== "quiz" && G().cleanPayload(row.data);
+    if (!q || (!q.cards.length && !q.quizzes.length)) return null;
+    q.name = String(row.name || q.name).slice(0, 120);
+    return {code: row.code, by: row.sharer_name, v: row.updated_at, school: r.school_name || "", label: r.course_label || "", look: (row.data && row.data.look) || null, raw: row.data.cards, p: q};
+  }
+  const courseChange = (cid, now, c) => ({kind: "course", id: cid, after: {id: cid, created: now, name: c.name || c.code, code: c.code, instructor: "", schedule: "", room: "", office: "", color: c.color, icon: c.icon, notes: "", links: [], meetings: []}});
   async function open(p){
     const label = csLabel(p.course), g = G();
     shell(label, `<p class="mini" style="margin:0" role="status">Getting the ${esc(label)} sets…</p>`, closeBtn);
     let sets = [];
     try {
       const rows = csPick(await SBSHARE.T.rpc("public_search", {p_kind: "deck", p_q: "", p_course: p.course, p_limit: 60, p_offset: 0, p_school: p.school, p_sort: "", p_min: 0}), MAX);
-      sets = (await Promise.all(rows.map(async r => {
-        const x = await SBSHARE.T.rpc("get_public_share", {p_code: r.code}), row = Array.isArray(x) ? x[0] : x, q = row && g.cleanPayload(row.data);
-        if (!q || (!q.cards.length && !q.quizzes.length)) return null;
-        q.name = String(row.name || q.name).slice(0, 120);
-        return {code: row.code, by: row.sharer_name, v: row.updated_at, school: r.school_name || "", label: r.course_label || "", look: (row.data && row.data.look) || null, p: q};
-      }))).filter(Boolean);
+      sets = (await Promise.all(rows.map(getSet))).filter(Boolean);
     } catch (e) {
       if (!mine()) return;
       shell(label, `<p style="margin:0">${esc(e.message)}</p>`, `<span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" id="csAgain">Try Again</button>`);
@@ -102,7 +116,7 @@
     const g = G(), changes = [], now = Date.now(); let cid = c.cid;
     if (!cid) {
       cid = uid();
-      changes.push({kind: "course", id: cid, after: {id: cid, created: now, name: c.name || c.code, code: c.code, instructor: "", schedule: "", room: "", office: "", color: c.color, icon: c.icon, notes: "", links: [], meetings: []}});
+      changes.push(courseChange(cid, now, c));
     }
     try { for (const [i, s] of list.entries()) { const d = await g.deckCopy(s.p, {code: s.code, by: s.by, v: s.v, pub: 1}, cid, now + i); changes.push({kind: "deck", id: d.id, after: d}); } }
     catch (e) { console.warn("course setup", e); const b = $("#csGo"); if (b) b.disabled = false; toast("Couldn't add those sets. Try again."); return; }
@@ -116,6 +130,51 @@
     const L = siteOf(p);
     if (L) setTimeout(() => L.bsSheet(), 60);
     else if (p.syllabus) setTimeout(() => importSheet(cid), 60);
+  }
+
+  /* One set, saved from its page with what they knew and missed */
+  // A card's first review, as if it had been rated here: a missed one is ready now, a known one comes back tomorrow. A card
+  // they've already been studying keeps its progress, and a miss brings it back today
+  function mark(c, v){
+    if (c.seen) { if (!v) c.due = todayISO(); return; }
+    c.box = v ? 1 : 0; c.seen = 1; c.last = todayISO(); c.rate = v ? "good" : "again"; c.due = nextDue(c.box, c.rate);
+    if (v) c.right = 1; else c.wrong = 1;
+  }
+  async function keepSet(p){
+    const g = G();
+    const sheet = (body, foot) => openSheet(`<form class="sheet cs-sheet">${head("Saving Your Cards")}<div class="sheet-body">${body}</div><div class="sheet-foot">${foot}</div></form>`, () => false);
+    sheet(`<p class="mini" style="margin:0" role="status">Getting your set…</p>`, closeBtn);
+    let s = null;
+    try { s = await getSet({code: p.keep}); }
+    catch (e) {
+      if (!mine()) return;
+      sheet(`<p style="margin:0">${esc(e.message)}</p>`, `<span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" id="csAgain">Try Again</button>`);
+      $("#csAgain").addEventListener("click", () => keepSet(p));
+      return;
+    }
+    if (!mine()) return;
+    if (!s) { sheet(`<p style="margin:0">This set isn't shared any more, so it can't be saved.</p>`, closeBtn); return; }
+    const marks = csMarked(s.raw, p.r), now = Date.now(), changes = [], co = s.p.course || {}, code = co.code || co.name || "";
+    let d = decksArr().find(x => (x.sharedFrom && x.sharedFrom.code === s.code) || (x.shared && x.shared.code === s.code) || (x.published && x.published.code === s.code));
+    const had = !!d;
+    try {
+      if (d) { d = clone(d); d.archived = null; d.updated = now; }
+      else {
+        let cid = code ? g.matchCourse({code: co.code || "", name: co.name || ""}) || "" : "";
+        if (code && !cid) { cid = uid(); changes.push(courseChange(cid, now, {code: co.code || "", name: co.name || co.code, icon: iconFor([s]), color: colorFor([s])})); }
+        d = await g.deckCopy(s.p, {code: s.code, by: s.by, v: s.v, pub: 1}, cid, now);
+      }
+    } catch (e) { console.warn("keep set", e); sheet(`<p style="margin:0">Couldn't save this set. Check that this browser can store data, then try again.</p>`, closeBtn); return; }
+    if (!mine()) return;
+    d.cards.forEach(c => { const v = marks[c.sid || c.id]; if (v === 0 || v === 1) mark(c, v); });
+    changes.push({kind: "deck", id: d.id, after: d});
+    const n = d.cards.filter(c => marks[c.sid || c.id] === 0).length;
+    wr(PEND, null);
+    if (!sbUser) sbStayLocal();
+    dlg.close();
+    ui.tab = "flashcards"; ui.fc = null; ui.deckId = d.id; window.scrollTo(0, 0);
+    applyChanges(changes, n ? `Saved. ${nOf(n, "card")} you missed ${n === 1 ? "is" : "are"} ready to review` : had ? "This set is already yours" : "Saved this set");
+    if (sbUser && !had) SBSHARE.T.rpc("share_saved", {p_code: s.code}).catch(() => {});
   }
 
   /* Waits for the app: signed in, for the account's own courses (or a course they have would be added again); signed out, for
@@ -133,7 +192,7 @@
     if (dlg.open || document.hidden || opening || !ready()) return;
     stop(); opening = true;
     const ask = sbUser && window.SBUNAME && SBUNAME.ageReady ? SBUNAME.ageReady().catch(() => true) : Promise.resolve(true);
-    ask.then(ok => { opening = false; if (!ok) return; if (dlg.open) { start(); return; } open(p); });
+    ask.then(ok => { opening = false; if (!ok) return; if (dlg.open) { start(); return; } if (p.keep) keepSet(p); else open(p); });
   }
   const start = () => { if (!watch) watch = setInterval(tick, 500); };
   const stop = () => { clearInterval(watch); watch = 0; };
@@ -145,6 +204,12 @@
       if (u.searchParams.has("setup")) {
         if (q) wr(PEND, Object.assign(q, {at: Date.now()}, u.searchParams.get("syllabus") === "1" ? {syllabus: 1} : {}, SITES.includes(u.searchParams.get("sync")) ? {sync: u.searchParams.get("sync")} : {}));
         u.searchParams.delete("setup"); u.searchParams.delete("syllabus"); u.searchParams.delete("sync");
+        history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+      }
+      if (u.searchParams.has("keep")) {
+        const k = /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(u.searchParams.get("keep")) ? u.searchParams.get("keep").toUpperCase().replace(/^(.{4})-?/, "$1-") : "";
+        if (k) wr(PEND, {keep: k, r: csMarks(u.searchParams.get("r")), at: Date.now()});
+        u.searchParams.delete("keep"); u.searchParams.delete("r");
         history.replaceState(history.state, "", u.pathname + u.search + u.hash);
       }
     } catch (e) {}
@@ -165,27 +230,42 @@
       <button type="button" class="btn small primary" data-act="cs-group" data-id="${esc(c.id)}">Start a Study Group</button>
       <button type="button" class="icon-btn cs-x" data-act="cs-off" data-id="${esc(c.id)}" aria-label="Hide this">${CLOSE}</button></section>`;
   }
-  function groupSheet(c){
-    const g = G(), ts = dues(c), ds = decksArr().filter(d => d.courseId === c.id && d.sharedFrom && d.sharedFrom.pub && d.cards.length);
+  /* After a deck's link has been sent or copied: the same offer, once, inside the share sheet */
+  const ASK = "sb:groupAsk";
+  async function afterShare(d, box){
+    const c = d && courseOf(d.courseId);
+    if (!box || !c || c.dropped || !can() || (rd(ASK) || {})[c.id]) return;
+    try { if (G().groupsReady) await G().groupsReady(); } catch (e) { return; }
+    if (!box.isConnected || groupFor(c)) return;
+    box.innerHTML = `<div class="cs-tx"><b>Studying ${esc(courseLabel(c))} together?</b><span class="mini">A study group keeps your sets and due dates in one place.</span></div>
+      <button type="button" class="btn small" data-act="cs-ask" data-id="${esc(c.id)}" data-deck="${esc(d.id)}">Start a Study Group</button>
+      <button type="button" class="icon-btn cs-x" data-act="cs-ask-off" data-id="${esc(c.id)}" aria-label="Hide this">${CLOSE}</button>`;
+    box.hidden = false;
+  }
+  const askOff = cid => { const o = rd(ASK) || {}; o[cid] = 1; wr(ASK, o); };
+  function groupSheet(c, own){
+    const g = G(), ts = dues(c), ds = decksArr().filter(d => d.courseId === c.id && d.cards.length && (d.id === own || (d.sharedFrom && d.sharedFrom.pub)));
     openSheet(`<form class="sheet">${head("Start a Study Group")}<div class="sheet-body">
       <label class="f"><span class="lh">Group Name ${REQ}</span><input type="text" name="name" required maxlength="80" value="${esc(`${courseLabel(c)} Study Group`)}"></label>
       <fieldset class="cs-sets"><legend>Share With the Group</legend>
-        <label class="mi-check cs-set"><input type="checkbox" name="t" checked> <span class="cs-n">${esc(courseLabel(c))} due dates</span><span class="mini">${ts.length}</span></label>
+        ${ts.length ? `<label class="mi-check cs-set"><input type="checkbox" name="t" checked> <span class="cs-n">${esc(courseLabel(c))} due dates</span><span class="mini">${ts.length}</span></label>` : ""}
         ${ds.length ? `<label class="mi-check cs-set"><input type="checkbox" name="d" checked> <span class="cs-n">Flashcard sets</span><span class="mini">${ds.length}</span></label>` : ""}</fieldset>
       <p class="mini" style="margin:0">Your marks, notes and study progress stay private.</p></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit id="csGrp">Create and Get the Link</button></div></form>`, fd => {
       const name = String(fd.get("name") || "").trim(); if (!name) return false;
-      g.classGroup({name, course: courseLabel(c), tasks: fd.get("t") ? ts : [], decks: fd.get("d") ? ds : [], made: () => hide(c.id)}, $("#csGrp"));
+      g.classGroup({name, course: courseLabel(c), tasks: fd.get("t") ? ts : [], decks: fd.get("d") ? ds : [], made: () => { hide(c.id); askOff(c.id); }}, $("#csGrp"));
       return false;
     });
   }
   hook("act", (act, el, id) => {
-    if (act !== "cs-group" && act !== "cs-off") return false;
+    if (!["cs-group", "cs-off", "cs-ask", "cs-ask-off"].includes(act)) return false;
     const cid = id || (el && el.dataset.id) || "", c = courseOf(cid);
+    if (act === "cs-ask-off") { askOff(cid); const b = el.closest(".cs-ask"); if (b) b.hidden = true; return true; }
+    if (act === "cs-ask") { if (c && G().needOnline("A Study Group Needs a Free Account")) groupSheet(c, el.dataset.deck); return true; }
     if (act === "cs-off") { hide(cid); render(); return true; }
     if (c && G().needOnline("A Study Group Needs a Free Account")) groupSheet(c);
     return true;
   });
 
-  window.SBSETUP = {pending, courseCard, T: {csParse, csLabel, csTopic, csName, csPick}};
+  window.SBSETUP = {pending, courseCard, afterShare, T: {csParse, csLabel, csTopic, csName, csPick, csMarks, csMarked}};
 })();

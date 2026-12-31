@@ -132,9 +132,72 @@ async function group(browser){
   ok(!errs.length, "no page errors: " + errs.join("; "));
   await ctx.close();
 }
+// Flipping through a set on its page on the website: Got It or Still Learning, then an offer to keep the ones missed
+async function flip(browser){
+  const P = await import(path.join(__dirname, "..", "cloudflare", "site", "public-pages.js")), root = path.join(__dirname, "..");
+  const set = {code: "AAAA-1111", name: "BIOL 121 Genetics", sharer_name: "@studyboard", school_name: "University of British Columbia", course_key: "BIOL121", course_label: "BIOL 121", n: 4, updated_at: "2026-10-01T00:00:00Z",
+    data: {course: {code: "BIOL 121", name: "Genetics"}, cards: [0, 1, 2, 3].map(i => ({id: "c" + i, front: "Term " + i, back: "Meaning " + i}))}};
+  const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "k", __noCache: true, __fetch: async u => new Response(JSON.stringify(/public_page$/.test(u) ? [set] : []), {headers: {"content-type": "application/json"}})};
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}}), page = await ctx.newPage(), errs = [], at = "https://site.test/flashcards/biol-121-genetics-aaaa1111"; page.on("pageerror", e => errs.push(e.message));
+  await page.route("**/*", async r => { const u = new URL(r.request().url()); if (P.isPublicPath(u.pathname)) { const x = await P.handlePublic(new Request(u), env, {waitUntil(){}}); return r.fulfill({status: x.status, contentType: "text/html", body: await x.text()}); }
+    const f = path.join(root, u.pathname); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({path: f}) : r.abort(); });
+  await page.goto(at); await page.click("[data-pub-study]");
+  const rate = async s => { for (const v of s) await page.click(`[data-pub-rate="${v}"]`); }, end = () => txt(page, "[data-pub-end]"), href = () => page.getAttribute("[data-pub-save]", "href");
+  ok(await page.isVisible('[data-pub-rate="1"]') && !(await page.isVisible("[data-pub-end]")) && !(await page.isVisible(".pub-stick")), "flipping through shows Got It and Still Learning, and no other offer");
+  await rate("0101");
+  ok(/You knew 2 of 4\. Save the 2 you missed and we'll bring them back before you forget\. Save the 2 I Missed/.test(await end()), "the last card says how it went and offers to keep the misses: " + await end());
+  ok(await href() === "/?keep=AAAA-1111&r=0101", "the button carries which ones");
+  await page.click("[data-pub-again]"); ok(await txt(page, "[data-pub-pos]") === "1 of 2", "going over them again shows only the missed ones");
+  await rate("11"); ok(/You knew 2 of 2 this time\. Save the 2 you missed/.test(await end()) && await href() === "/?keep=AAAA-1111&r=0101", "a card just looked up is still kept as missed");
+  await page.click("[data-pub-over]"); await rate("1111"); ok(/You knew 4 of 4\. Save this set/.test(await end()) && await txt(page, "[data-pub-save]") === "Save This Set" && !(await page.isVisible("[data-pub-again]")), "all of them known: the set itself is offered");
+  await page.click("[data-pub-over]"); await page.click("[data-pub-shuffle]"); const t = await txt(page, "[data-pub-card] span"); await rate("0"); for (let i = 0; i < 3; i++) await page.click("[data-pub-next]");
+  const k = Number(t.replace(/\D/g, "")); ok(/You knew 0 of 1 you marked\. Save the 1 you missed and we'll bring it back/.test(await end()) && await href() === "/?keep=AAAA-1111&r=" + [0, 1, 2, 3].map(i => i === k ? "0" : "-").join(""), "shuffled or skipped, each mark stays with its own card");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a phone"); ok(!errs.length, "no page errors: " + errs.join("; "));
+  await ctx.close();
+}
+// The button's link: their deck, in its course, with the missed cards ready, and nothing in the way
+async function keep(browser){
+  let {ctx, page, errs} = await boot(browser, 390, "?keep=AAAA-1111&r=010-1");
+  await page.waitForFunction(() => window.__sbSync && Object.keys(__sbSync.state.decks).length, null, {timeout: 12000});
+  let s = await st(page, (S, ui) => ({c: Object.values(S.courses), d: Object.values(S.decks), tab: ui.tab, at: ui.deckId})), d = s.d[0];
+  ok(s.c.length === 1 && s.c[0].code === "BIOL 121" && s.d.length === 1 && d.courseId === s.c[0].id && s.tab === "flashcards" && s.at === d.id, "their deck opens, in the BIOL 121 it added");
+  ok(d.cards.map(c => [c.seen, c.box, c.due].join("|")).join() === "1|0|2027-01-08,1|1|2027-01-09,1|0|2027-01-08,0|0|,1|1|2027-01-09", "the ones they missed are ready today, the ones they knew come back tomorrow, and the rest are new");
+  ok(/2 cards you missed are ready to review/.test(await txt(page, "#toast")) && !/keep=|[?&]r=/.test(page.url()), "it says so, and the address is tidied");
+  await page.waitForTimeout(5000); ok(!(await page.evaluate(() => !!document.querySelector("dialog[open]"))), "no tour, welcome or sign-in comes up");
+  // saved again another day: the same deck, and only what they missed comes back sooner
+  await page.goto("file://" + file + "?keep=AAAA-1111&r=11101"); await page.waitForFunction(() => /1 card you missed is ready/.test((document.querySelector("#toast") || {}).innerText || ""), null, {timeout: 12000});
+  s = await st(page, S => ({n: Object.keys(S.decks).length + Object.keys(S.courses).length, c: Object.values(S.decks)[0].cards.map(c => [c.seen, c.box, c.due].join("|")).join()}));
+  ok(s.n === 2 && s.c === "1|0|2027-01-08,1|1|2027-01-09,1|0|2027-01-08,1|0|2027-01-08,1|1|2027-01-09", "saved again, nothing doubles and what they've already done is kept: " + s.c);
+  ok(!errs.length, "no page errors: " + errs.join("; "));
+  await ctx.close();
+  // not shared any more, then no connection, then nonsense
+  ({ctx, page} = await boot(browser, 390, "?keep=ZZZZ-9999&r=01")); await page.waitForFunction(() => /isn't shared any more/.test((document.querySelector("dialog[open]") || {}).innerText || ""), null, {timeout: 12000});
+  ok(await st(page, S => Object.keys(S.decks).length) === 0, "a set that's gone says so and adds nothing"); await ctx.close();
+  ({ctx, page} = await boot(browser, 390, "?keep=AAAA-1111&r=010", {fail: true})); await page.waitForSelector("#csAgain", {timeout: 12000}); await page.evaluate(() => { __SV.fail = false; }); await page.click("#csAgain");
+  await page.waitForFunction(() => Object.keys(__sbSync.state.decks).length, null, {timeout: 6000});
+  ok(await st(page, S => Object.values(S.decks)[0].cards.every(c => !c.seen)), "Try Again carries on, and marks that don't fit the set any more are left out");
+  await ctx.close();
+}
+// After a deck's link is sent, once: a study group
+async function share(browser){
+  const {ctx, page, errs} = await boot(browser, 390, "?keep=AAAA-1111&r=01011", {me: "u1"});
+  await page.waitForFunction(() => window.__sbSync && Object.keys(__sbSync.state.decks).length, null, {timeout: 12000}); await page.waitForTimeout(500);
+  await st(page, S => { const d = Object.values(S.decks)[0]; d.shared = {code: "MINE-5555", h: "x", q: 1, at: 1}; window.__SV.T.shared_decks = [{code: "MINE-5555", deck_id: d.id, owner_id: "u1", name: d.name, card_count: 5, updated_at: new Date().toISOString()}]; S.settings = Object.assign({}, S.settings, {webUrl: "https://studyboardapp.com/"}); });
+  const open = () => page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-share"; b.dataset.id = Object.keys(__sbSync.state.decks)[0]; document.querySelector("main,#app,body").appendChild(b); b.click(); setTimeout(() => b.remove(), 1500); });
+  await open(); await page.waitForSelector("#grpAsk", {state: "attached", timeout: 8000}); ok(!(await page.isVisible("#grpAsk")), "sharing a deck comes first, with no other offer");
+  await page.evaluate(() => { navigator.share = async () => {}; const b = document.querySelector("#grpSend") || document.querySelector("#grpCopyLink"); b.click(); });
+  await page.waitForSelector("#grpAsk:not([hidden])", {timeout: 8000}); ok(/Studying BIOL 121 together\?/.test(await txt(page, "#grpAsk")), "once it's sent, a study group is suggested");
+  ok(await page.evaluate(() => document.querySelector("dialog[open]").scrollWidth <= innerWidth), "it fits a phone");
+  await page.click('[data-act="cs-ask"]'); await page.waitForSelector("#csGrp"); ok(!/due dates/.test(await txt(page, "dialog[open] .cs-sets")) && /Flashcard sets 1/.test(await txt(page, "dialog[open] .cs-sets")), "with that deck in it, and no due dates to share yet");
+  await page.evaluate(() => document.querySelector("dialog[open]").close()); await open(); await page.waitForSelector("#grpAsk", {state: "attached"});
+  const send = () => page.evaluate(() => { (document.querySelector("#grpSend") || document.querySelector("#grpCopyLink")).click(); }); await send(); await page.click('[data-act="cs-ask-off"]');
+  await page.evaluate(() => document.querySelector("dialog[open]").close()); await open(); await page.waitForSelector("#grpAsk", {state: "attached"}); await send(); await page.waitForTimeout(600);
+  ok(!(await page.isVisible("#grpAsk")), "closed, it doesn't come back for that course"); ok(!errs.length, "no page errors: " + errs.join("; "));
+  await ctx.close();
+}
 if (require.main === module) (async () => {
   const browser = await chromium.launch({executablePath, args: ["--no-sandbox"]}), only = process.argv[2];
-  const rs = await Promise.allSettled([visitor, edges, canvas, group].filter(f => !only || f.name === only).map(f => f(browser)));
+  const rs = await Promise.allSettled([visitor, edges, canvas, group, flip, keep, share].filter(f => !only || f.name === only).map(f => f(browser)));
   await browser.close();
   const bad = rs.filter(r => r.status === "rejected"); bad.forEach(r => console.error(r.reason && r.reason.stack || r.reason));
   if (bad.length) process.exit(1);
