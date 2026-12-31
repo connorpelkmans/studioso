@@ -210,6 +210,10 @@
   const OPEN_TOPS = new Set(("crown flowercrown phoenix halo dragonhorns unicorn sunvisor hairbow bunnyears tiara flamecrown orbithalo stormking blackhole lavacrown fairyring cg-suncrown dp-horncirclet at-coralcrown earmuffs headband "
     + "set-atomband set-batcirclet set-leafcirclet set-icecrown set-synthset set-moontiara set-foxmask set-seraphcirclet set-imphorns set-coralcrown set-tulipband set-sakurasprig set-moonsign set-orbband set-sunsetband set-keyband set-extralives "
     + "set-clapperband set-sequinfascinator set-heartboppers set-startiara set-twinkleantlers set-dreidelband set-diyaband set-cempacrown set-crescentband set-moonband set-headlamp set-bromeliad set-tropicscrown").split(" "));
+  // Companions whose hat sits on the piece that bobs (Hilo's cap, the toadstool's cap, the teapot's lid): the hat bobs with it, round
+  // the same point. On the others the piece goes away under a hat (hatTop), or moves beside it (a crane's arm, a flag, a brush)
+  const HAT_RIDES = new Set(("plain-hilo cats-toebean painting-tube hanukkah-candle education-pencil concert-violin concert-piano chem-molecule sketchcity-house birthday-popper film-clappy film-poppy culinary-twirly "
+    + "mushrooms-toadie greenhouse-misty pottery-glaze ramadan-nuri france-coco morocco-nana thailand-chang thailand-mamuang thailand-tukky venice-gondi diner-shakes diner-fizz mexico-concha").split(" "));
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
   // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
   const TINT_NAMES = {"#E5484D": "Red", "#F2994A": "Orange", "#FFD35A": "Yellow", "#4CB782": "Green", "#2FB5C9": "Teal", "#5A95FF": "Blue", "#8E6BE0": "Purple", "#FF7A9C": "Pink", "#8B6A4F": "Brown", "#3A3450": "Charcoal", "#FFFFFF": "White"};
@@ -293,7 +297,9 @@
       return {cx: T[0], y0: T[1], s, hw, W: hasHead ? 21 * s : Math.max(hw + 3, wrapW ? wrapW / 2 + 2 : 20 * s), yb: na[1] + (hasHead ? 22 * s : 12),
         ey: num(e.y) ? e.y : T[1] + 28, er: num(e.r) ? e.r : 4, lx: num(e.lx) ? e.lx : T[0] - 12, rx: num(e.rx) ? e.rx : T[0] + 12, mx: num(m.x) ? m.x : T[0], my: num(m.y) ? m.y : (num(e.y) ? e.y + 12 : T[1] + 40), mw: num(m.w) ? m.w : 3}; })();
     const vipOn = MORE.filter(a => a.vip && worn.includes(a.id));
-    const vipBack = vipOn.filter(a => a.back).map(a => acc(a.id, [0, 0, 1], a.back(vipG))).join("");
+    const onHead = id => /^(head|hair)$/.test(slotOf(id)), topPv = worn.some(onHead) && HAT_RIDES.has(c.id) && P.top && pt(P.top.pivot) ? P.top.pivot : null;
+    const onTop = svg => topPv && svg ? `<g class="cp-p cp-topw" style="transform-origin:${topPv[0]}px ${topPv[1]}px${rot.top ? `;transform:rotate(${rot.top}deg)` : ""}">${svg}</g>` : svg;
+    const vipBack = vipOn.filter(a => a.back).map(a => { const v = acc(a.id, [0, 0, 1], a.back(vipG)); return onHead(a.id) ? onTop(v) : v; }).join("");
     const headRot = rot.head ? `;transform:rotate(${rot.head}deg)` : "";
     const hands = pt(A.hands) ? A.hands : [60, 92];
     // the blush stays inside the face's outline (never over wings, arms, ears or the outline itself)
@@ -345,7 +351,7 @@
     const cheeks = ck && skin ? `<mask id="cpck" maskUnits="userSpaceOnUse" ${R}><g filter="url(#cpckf)">${skin}</g>${bodyWear ? `<g filter="url(#cpckb)">${bodyWear}</g>` : ""}</mask><filter id="cpckf" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/><feMorphology operator="erode" radius="1.7"/></filter><filter id="cpckb" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><g mask="url(#cpck)">${ck}</g>` : ck;
     const faceWear = `${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${GLOWS.has(a.id) ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
     const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${faceWear}`;
-    const headWear = `${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}`;
+    const headWear = onTop(`${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}`);
     // (o.onStill: a companion shown as its picture, its drawing not here, still wears its things: the picture stands in for its body)
     if (c.stub) return uniqIds(`<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig">${capeBack}${vipBack}${neckBack}<g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/>${bodyWear}</g><g class="cp-headg">${faceWear}${headWear}</g></g></svg>`);
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
@@ -646,7 +652,7 @@
           case "finWiggle": { const n = ["armL", "armR", "wingL", "wingR", "tail"].filter(has); n.forEach(p => A.part(p, [0, 10, -8, 10, -8, 6, 0].map(d => rot(d * (p === "tail" ? 1 : side(p)) * k)), 900)); return null; }
           case "wave": { const n = armOf(); if (!n) return A.motion("hop"); const s = side(n), up = 115 * s; return A.part(n, [0, up, up - 22 * s, up, up - 22 * s, up, 0].map(rot), 1500, {easing: "ease-in-out"}); }
           case "headTilt": if (!partSvg(c.parts.head)) return null; return anim(q(".cp-headg"), [0, 9, 9, -4, 0].map(rot), 1800);
-          case "topBob": return A.part("top", [0, 13 * k, -11 * k, 7, -3, 0].map(rot), 1300);
+          case "topBob": { const f = [0, 13 * k, -11 * k, 7, -3, 0].map(rot); svg.querySelectorAll(".cp-topw").forEach(e => anim(e, f, 1300)); return A.part("top", f, 1300); }
           case "bounce": return A.move([0, -6 * k, 0, -3 * k, 0].map((y, i) => ({transform: `translateY(${y}px) scale(${i % 2 ? "0.97,1.04" : i ? "1.04,0.96" : "1,1"})`})), 900);
           case "hop": return A.move([{transform: "translateY(0) scale(1,1)"}, {transform: "translateY(1px) scale(1.04,.95)", offset: 0.15}, {transform: `translateY(${-12 * k}px) scale(.98,1.03)`, offset: 0.45}, {transform: "translateY(1px) scale(1.04,.96)", offset: 0.8}, {transform: "translateY(0) scale(1,1)"}], 800);
           case "spin": return A.move([{transform: "perspective(400px) rotateY(0deg)"}, {transform: "perspective(400px) rotateY(360deg)"}], 900, {easing: "cubic-bezier(.5,0,.3,1)"});
