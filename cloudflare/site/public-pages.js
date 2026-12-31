@@ -152,7 +152,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ""}
 <link rel="apple-touch-icon" href="/website/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/website/assets/fonts.css">
 <link rel="stylesheet" href="/website/assets/site.css">
-<link rel="stylesheet" href="/website/assets/public.css?v=8">
+<link rel="stylesheet" href="/website/assets/public.css?v=9">
 ${(ld || []).map(jsonLd).join("\n")}
 </head>
 <body class="pub">
@@ -166,7 +166,7 @@ ${body}
   <p><a href="/flashcards">All flashcards</a> · <a href="/quizzes">All quizzes</a> · <a href="/website/privacy">Privacy</a> · <a href="/website/terms">Terms</a></p>
 </div></footer>
 <script src="/website/assets/site.js" defer></script>
-<script src="/website/assets/public.js?v=3" defer></script>
+<script src="/website/assets/public.js?v=4" defer></script>
 </body>
 </html>`;
 }
@@ -449,8 +449,11 @@ async function itemPage(env, section, slug, code, origin){
       <div class="pdh-low"><span class="pdh-ring" aria-hidden="true">${L.icon}</span><div class="pdh-txt"><h1>${esc(row.name)}</h1><p class="pdh-chips">${chips.map(x => `<span>${x}</span>`).join("")}</p></div></div>
       <div class="pdh-acts"><a class="pdh-btn primary" href="${esc(appLink)}">Study This Free in Studyboard</a><a class="pdh-btn" href="#study" data-pub-study>Flip Through Here</a>${shareBtn(canonical, row.name)}</div></header>
       ${official ? `<p class="pub-official">A study set written by the Studyboard team for the topics in this course's published outline. It isn't official course material from ${esc(school || "the school")} and doesn't contain real exam questions.</p>` : ""}
-      <section id="study" class="pub-study" hidden aria-label="Study these flashcards"><button type="button" class="pub-card" data-pub-card aria-live="polite"></button>
-        <div class="pub-nav"><button type="button" class="btn" data-pub-prev>Previous</button><span data-pub-pos></span><button type="button" class="btn" data-pub-next>Next</button><button type="button" class="btn" data-pub-shuffle>Shuffle</button></div></section>
+      <section id="study" class="pub-study" hidden data-nosnippet data-code="${esc(row.code)}" data-n="${cards.length}"${label ? ` data-course="${esc(label)}"` : ""} aria-label="Study these flashcards"><div data-pub-run><button type="button" class="pub-card" data-pub-card aria-live="polite"></button>
+        <div class="pub-rate"><button type="button" class="btn is-still" data-pub-rate="0">Still Learning</button><button type="button" class="btn is-got" data-pub-rate="1">Got It</button></div>
+        <div class="pub-nav"><button type="button" class="btn" data-pub-prev>Previous</button><span data-pub-pos></span><button type="button" class="btn" data-pub-next>Next</button><button type="button" class="btn" data-pub-shuffle>Shuffle</button></div></div>
+        <div class="pub-end" data-pub-end tabindex="-1" hidden><b data-pub-score></b><p data-pub-offer></p><a class="btn primary" rel="nofollow" data-pub-save href="${esc(appLink)}"></a><p class="pub-end-note">Free, no account needed.</p>
+          <div class="pub-end-more"><button type="button" data-pub-again>Go Over Them Again</button><button type="button" data-pub-over>Start Over</button></div></div></section>
       <section class="pub-sec"><h2>Terms in this set (${cards.length})</h2>
       <ol class="pub-terms pcards">${cards.map(c => `<li data-front="${esc(plainText(c.front))}" data-back="${esc(plainText(c.back))}"><span class="t">${richText(c.front)}</span><span class="d">${richText(c.back)}</span></li>`).join("")}</ol>
       ${pics ? `<p class="pub-official">This set also has ${esc(plural(pics, "picture card"))}. Picture cards come with the set when you add it to Studyboard, free.</p>` : ""}</section>
@@ -556,7 +559,7 @@ async function refresh(request, env, origin){
   return ok;
 }
 // Cached pages are keyed by page version too, so a new release never serves pages built by the old one
-const PAGE_V = "6";
+const PAGE_V = "7";
 const cacheKey = u => { const k = new URL(u); k.searchParams.set("__v", PAGE_V); return new Request(k.toString(), {method: "GET"}); };
 export async function handlePublic(request, env, ctx){
   const url = new URL(request.url), origin = url.origin;

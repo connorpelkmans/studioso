@@ -8740,6 +8740,9 @@ details.pp-group[open]>summary::before{content:"▾"}
   .cs-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 12px}
   .cs-card .btn{grid-column:1/-1;grid-row:2}
 }
+.cs-ask{margin:2px 0 0;box-shadow:none}
+@media (max-width:600px){.cs-card.cs-ask{grid-template-columns:minmax(0,1fr) auto}}
+.cs-card[hidden]{display:none}
 /* ===== module: 99-motion-a11y-tz.css ===== */
 /* Text size: everything in rem scales with the root */
 html{font-size:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}

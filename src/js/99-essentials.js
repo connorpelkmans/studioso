@@ -112,7 +112,8 @@
   function sayNext(){
     clearTimeout(sayT); sayT = 0;
     if (!queue.length) return;
-    if (dlg.open || document.querySelector("dialog[open], .note.editing") || busy()) { sayT = setTimeout(sayNext, 2500); return; }
+    // (a tip waits its turn: a message already up, such as a save with its Undo, isn't replaced)
+    const up = $("#toast"); if (dlg.open || document.querySelector("dialog[open], .note.editing") || busy() || (up && up.classList.contains("show"))) { sayT = setTimeout(sayNext, 2500); return; }
     const id = queue.shift();
     if (SBESS.said("unlock:" + id) || !SBESS.on()) { sayNext(); return; }
     SBESS.said("unlock:" + id, true);

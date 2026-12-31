@@ -1,4 +1,5 @@
-// Public flashcard pages
+// Public flashcard pages: flip through a set, say which cards you knew, and keep the ones you missed. The link at the end carries each
+// card's mark in the page's order (1 knew it, 0 missed it, - not marked); src/js/97-course-setup.js reads it.
 (function () {
   "use strict";
   var panel = document.getElementById("study"), list = document.querySelectorAll(".pub-terms li[data-front]");
@@ -6,9 +7,13 @@
   if (!panel || !list.length || !start) return;
   // each side shows as the list does (with its math drawn), the plain text is for the reader's label
   var cards = Array.prototype.map.call(list, function (li) { return {f: li.getAttribute("data-front") || "", b: li.getAttribute("data-back") || "", fe: li.querySelector(".t"), be: li.querySelector(".d")}; });
-  var order = cards.map(function (c, i) { return i; }), i = 0, back = false;
-  var card = panel.querySelector("[data-pub-card]"), pos = panel.querySelector("[data-pub-pos]");
-  var prev = panel.querySelector("[data-pub-prev]"), next = panel.querySelector("[data-pub-next]"), shuf = panel.querySelector("[data-pub-shuffle]");
+  var all = cards.map(function (c, i) { return i; }), order = all.slice(), i = 0, back = false;
+  // first: what they said the first time (what's kept: a card just looked up isn't learned yet); now: this time round
+  var first = {}, now = {}, round = 1;
+  var q = function (s) { return panel.querySelector(s); };
+  var card = q("[data-pub-card]"), pos = q("[data-pub-pos]"), run = q("[data-pub-run]"), end = q("[data-pub-end]"), again = q("[data-pub-again]");
+  var prev = q("[data-pub-prev]"), next = q("[data-pub-next]"), shuf = q("[data-pub-shuffle]"), rates = panel.querySelectorAll("[data-pub-rate]");
+  var code = panel.getAttribute("data-code") || "", course = panel.getAttribute("data-course") || "";
   function draw() {
     var c = cards[order[i]];
     card.className = "pub-card" + (back ? " is-back" : "");
@@ -17,19 +22,51 @@
     var t = document.createElement("span"), src = back ? c.be : c.fe;
     if (src) Array.prototype.forEach.call(src.childNodes, function (n) { t.appendChild(n.cloneNode(true)); }); else t.textContent = back ? c.b : c.f;
     card.appendChild(s); card.appendChild(t);
-    card.setAttribute("aria-label", (back ? "Definition: " : "Term: ") + (back ? c.b : c.f) + ". Card " + (i + 1) + " of " + cards.length + ". Press to flip.");
-    pos.textContent = (i + 1) + " of " + cards.length;
-    prev.disabled = i === 0; next.disabled = i >= cards.length - 1;
+    card.setAttribute("aria-label", (back ? "Definition: " : "Term: ") + (back ? c.b : c.f) + ". Card " + (i + 1) + " of " + order.length + ". Press to flip.");
+    pos.textContent = (i + 1) + " of " + order.length;
+    prev.disabled = i === 0; next.disabled = i >= order.length - 1 && !Object.keys(now).length;
+    Array.prototype.forEach.call(rates, function (b) { b.setAttribute("aria-pressed", String(now[order[i]] === Number(b.getAttribute("data-pub-rate")))); });
   }
-  function go(d) { var j = Math.max(0, Math.min(cards.length - 1, i + d)); if (j !== i) { i = j; back = false; draw(); } }
-  start.addEventListener("click", function (e) { e.preventDefault(); panel.hidden = false; draw(); card.focus(); panel.scrollIntoView({block: "center", behavior: "smooth"}); });
+  function count(o, v) { return Object.keys(o).filter(function (k) { return o[k] === v; }).length; }
+  function finish() {
+    var got = count(now, 1), n = got + count(now, 0), miss = count(first, 0), them = miss === 1 ? "it" : "them", it = miss === 1 ? "the 1 you missed" : "the " + miss + " you missed";
+    q("[data-pub-score]").textContent = "You knew " + got + " of " + n + (round > 1 ? " this time" : n < order.length ? " you marked" : "") + ".";
+    q("[data-pub-offer]").textContent = miss ? "Save " + it + " and we'll bring " + them + " back before you forget."
+      : "Save this set and we'll check you still know it before you forget.";
+    var save = q("[data-pub-save]");
+    save.textContent = miss ? "Save " + it.replace("you missed", "I Missed") : "Save This Set";
+    save.href = "/?keep=" + encodeURIComponent(code) + "&r=" + all.map(function (k) { return first[k] === undefined ? "-" : first[k]; }).join("");
+    if (course) save.setAttribute("aria-label", save.textContent + ", in " + course);
+    again.hidden = !miss; again.textContent = miss === 1 ? "Go Over It Again" : "Go Over Them Again";
+    run.hidden = true; end.hidden = false; end.focus({preventScroll: true});
+    end.scrollIntoView({block: "nearest", behavior: "smooth"});
+  }
+  function go(d) {
+    if (d > 0 && i >= order.length - 1) { if (Object.keys(now).length) finish(); return; }
+    var j = Math.max(0, i + d); if (j !== i) { i = j; back = false; draw(); }
+  }
+  function rate(v) { var k = order[i]; now[k] = v; if (round === 1) first[k] = v; go(1); }
+  function begin(which, r) { order = which; round = r; now = {}; if (r === 1) first = {}; i = 0; back = false; end.hidden = true; run.hidden = false; draw(); card.focus({preventScroll: true}); }
+  start.addEventListener("click", function (e) {
+    e.preventDefault(); panel.hidden = false;
+    // one thing to press at a time: the phone's bar stays away while they study here
+    var bar = document.querySelector(".pub-stick"); if (bar) bar.hidden = true;
+    if (end.hidden) { draw(); card.focus({preventScroll: true}); }
+    panel.scrollIntoView({block: "center", behavior: "smooth"});
+  });
   card.addEventListener("click", function () { back = !back; draw(); });
   prev.addEventListener("click", function () { go(-1); });
   next.addEventListener("click", function () { go(1); });
+  Array.prototype.forEach.call(rates, function (b) { b.addEventListener("click", function () { rate(Number(b.getAttribute("data-pub-rate"))); }); });
+  again.addEventListener("click", function () { begin(all.filter(function (k) { return first[k] === 0; }), round + 1); });
+  q("[data-pub-over]").addEventListener("click", function () { begin(all.slice(), 1); });
+  // (cards already marked stay marked: only the order changes)
   shuf.addEventListener("click", function () { for (var k = order.length - 1; k > 0; k--) { var r = Math.floor(Math.random() * (k + 1)), x = order[k]; order[k] = order[r]; order[r] = x; } i = 0; back = false; draw(); });
   panel.addEventListener("keydown", function (e) {
+    if (run.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "ArrowRight") { go(1); e.preventDefault(); }
     else if (e.key === "ArrowLeft") { go(-1); e.preventDefault(); }
+    else if (e.key === "1" || e.key === "2") { rate(e.key === "2" ? 1 : 0); e.preventDefault(); }
   });
 })();
 
