@@ -86,6 +86,9 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     let t = await sheet(page);
     const tk = await page.evaluate(() => { const b = document.querySelector("dialog[open] .founder-claim"); return b ? b.getAttribute("aria-label") : ""; });
     ok(/With Yearly, claim Founder number 4/.test(tk) && /7 of 10 left/.test(tk), "the Pro sheet shows the Claim Founder ticket with the next number and the places left: " + tk);
+    const more = await page.evaluate(() => [...document.querySelectorAll("dialog[open] .fc-more li")].map(l => l.textContent));
+    ok(JSON.stringify(more) === JSON.stringify(["We build your theme idea", "Founder badge", "3 free months for friends*", "2 more themes"]) && /Yearly includes AI Pro \+ extra storage\. Friends' free months don't/.test(await page.textContent("dialog[open] .fc-note")), "under the ticket: the other things a Founder gets, and what the free months leave out: " + more.join(", "));
+    ok(await page.evaluate(() => { const g = document.querySelector("dialog[open] .plan-go").getBoundingClientRect(), f = document.querySelector("dialog[open] .sheet-foot"); return g.bottom <= (f ? f.getBoundingClientRect().top : innerHeight); }), "and Get Pro is still in view on a phone without scrolling");
     ok(!/Become a Founder/.test(t) && !(await page.$("dialog[open] .early-offer")), "the old Founder offer box is gone while the ticket shows");
     await page.click('dialog[open] [data-act="plan-pick"][data-id="monthly"]'); await page.click("dialog[open] .founder-claim"); await page.waitForTimeout(200);
     ok(await page.evaluate(() => document.querySelector('dialog[open] [data-act="plan-pick"][data-id="yearly"]').getAttribute("aria-checked") === "true"), "tapping the ticket picks Yearly");
@@ -97,7 +100,7 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     await closeAll(page);
     await act(page, "plan-open"); await page.waitForTimeout(400);
     const es = await page.evaluate(() => { const b = document.querySelector("dialog[open] .founder-claim.es"); return b ? b.getAttribute("aria-label") : ""; });
-    ok(/On any plan, claim Early Supporter number 21/.test(es) && /80 of 100 left/.test(es) && !(await page.$("dialog[open] .early-offer")), "with the Founder places gone, the Early Supporter ticket shows instead: " + es);
+    ok(/On any plan, claim Early Supporter number 21/.test(es) && !(await page.$("dialog[open] .fc-more")) && /80 of 100 left/.test(es) && !(await page.$("dialog[open] .early-offer")), "with the Founder places gone, the Early Supporter ticket shows instead: " + es);
     await page.click('dialog[open] [data-act="plan-pick"][data-id="monthly"]'); await page.click("dialog[open] .founder-claim.es"); await page.waitForTimeout(200);
     ok(await page.evaluate(() => document.querySelector('dialog[open] [data-act="plan-pick"][data-id="monthly"]').getAttribute("aria-checked") === "true"), "tapping the Early Supporter ticket keeps the picked plan");
     ok(!errs.length, "no page errors: " + errs.join("; "));
@@ -131,6 +134,7 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     await act(page, "plan-open"); await page.waitForTimeout(400);
     t = await sheet(page);
     ok(/Founder #3/.test(t) && /Show My Founder Badge in Groups/.test(t), "the Pro sheet has the Founder card with the badge switch");
+    ok(/doesn't include Studyboard AI Pro or extra storage/.test(t), "the friend codes say they don't include Studyboard AI Pro");
     ok(await page.locator("#dlg .ec-codes li").count() === 3 && await page.locator('#dlg [data-act="early-copy"]').count() === 2 && /Used/.test(t), "the friend codes are listed, the used one marked Used");
     ok(!/Show My Badge in Groups/.test(t), "the plain Pro badge switch isn't shown twice");
     await page.click('#dlg [data-act="pro-badge"]'); await page.waitForTimeout(200);
