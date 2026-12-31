@@ -47,6 +47,13 @@
   const num = v => typeof v === "number" && isFinite(v);
   const pt = v => Array.isArray(v) && v.length >= 2 && num(v[0]) && num(v[1]);
   const partSvg = v => typeof v === "string" ? v : v && typeof v.svg === "string" ? v.svg : "";
+  // Where a hat rests on these ([x, y, scale, turn]), in place of the spot in their own drawing's file: it sat on a small thing above
+  // the head (a flame, a cherry, a violin's scroll) or a little over it. 1: that thing goes away under a hat. A path: only what's
+  // inside it stays under a closed hat (the milkshake's cream and straw stay, its cherry goes)
+  const HAT_AT = {"hanukkah-candle": [[60, 44, 0.9, 0], 1], "birthday-popper": [[60, 36, 1.06, 0], 1], "diner-shakes": [[59, 34, 1, 0], "M-20 31H71.5V-20H140V140H-20Z"], "concert-violin": [[60, 44, 0.9, 0], 1], "chem-molecule": [[60, 42, 0.95, 0], 1],
+    "painting-tube": [[60, 35, 0.95, 0], 1], "france-coco": [[60, 46, 0.95, 0], 1], "venice-gondi": [[60, 44, 0.95, 0], 1], "france-bijou": [[60, 38, 0.95, 0], 1], "thailand-chang": [[60, 28, 0.95, 0], 1],
+    "cats-toebean": [[60, 40, 1.05, 0]], "midautumn-osma": [[60, 45, 0.9, 0]], "volcano-iggy": [[60, 23, 1, 0]], "film-clappy": [[60, 18, 0.9, -15]],
+    "sakura-sprite": [[60, 40, 0.9, 0]], "sunflowers-sole": [[60, 22, 0.95, 0]], "diadelosmuertos-cempa": [[60, 33, 0.9, 0]], "graduation-laurel": [[60, 43, 0.9, 0]], "engineering-gear": [[60, 25, 1.06, 0]]};
   function norm(raw, theme, slot){
     if (!raw || typeof raw !== "object" || !raw.id) return null;
     const c = Object.assign({}, raw);
@@ -62,6 +69,7 @@
     c.anchors = Object.assign({}, c.anchors);
     c.lines = Object.assign({}, c.lines);
     c.neck = pt(c.neck) ? c.neck : [60, 80];
+    const seat = HAT_AT[c.id]; if (seat) { c.anchors.top = seat[0]; if (seat[1] === 1) c.hatTop = true; else if (seat[1]) c.hatCut = seat[1]; }
     return c;
   }
   const REG = {}, BYID = {};
@@ -212,8 +220,8 @@
     + "set-clapperband set-sequinfascinator set-heartboppers set-startiara set-twinkleantlers set-dreidelband set-diyaband set-cempacrown set-crescentband set-moonband set-headlamp set-bromeliad set-tropicscrown").split(" "));
   // Companions whose hat sits on the piece that bobs (Hilo's cap, the toadstool's cap, the teapot's lid): the hat bobs with it, round
   // the same point. On the others the piece goes away under a hat (hatTop), or moves beside it (a crane's arm, a flag, a brush)
-  const HAT_RIDES = new Set(("plain-hilo cats-toebean painting-tube hanukkah-candle education-pencil concert-violin concert-piano chem-molecule sketchcity-house birthday-popper film-clappy film-poppy culinary-twirly "
-    + "mushrooms-toadie greenhouse-misty pottery-glaze ramadan-nuri france-coco morocco-nana thailand-chang thailand-mamuang thailand-tukky venice-gondi diner-shakes diner-fizz mexico-concha").split(" "));
+  const HAT_RIDES = new Set(("plain-hilo cats-toebean education-pencil concert-piano sketchcity-house film-clappy film-poppy culinary-twirly "
+    + "mushrooms-toadie greenhouse-misty pottery-glaze ramadan-nuri morocco-nana thailand-mamuang thailand-tukky diner-shakes diner-fizz mexico-concha").split(" "));
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
   // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
   const TINT_NAMES = {"#E5484D": "Red", "#F2994A": "Orange", "#FFD35A": "Yellow", "#4CB782": "Green", "#2FB5C9": "Teal", "#5A95FF": "Blue", "#8E6BE0": "Purple", "#FF7A9C": "Pink", "#8B6A4F": "Brown", "#3A3450": "Charcoal", "#FFFFFF": "White"};
@@ -357,7 +365,7 @@
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${crestOff ? "" : g("crest")}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${headWear}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${crestOff ? "" : g("crest")}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : crestOff && c.hatCut ? g("top").replace(/^(<g[^>]*>)([\s\S]*)<\/g>$/, `$1<clipPath id="cphc"><path d="${c.hatCut}"/></clipPath><g clip-path="url(#cphc)">$2</g></g>`) : g("top")}${headWorn ? "" : g("hat")}${headWear}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;
