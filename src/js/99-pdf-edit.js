@@ -2722,7 +2722,7 @@ function pdrAsk(pages, q, prev, max){
   }
   const textOf = t => (t.innerText != null ? t.innerText : t.textContent).replace(/\n$/, "");
   // the message line under the tools: a note about what's being typed, or (none) what the bar says
-  function note(text, bad){ const m = $("#pdeMsg"); if (!m) return; m.textContent = m.title = text || barMsg(); m.classList.toggle("bad", !!(text && bad)); }
+  function note(text, bad){ const m = $("#pdeMsg"); if (!m) return; m.textContent = m.title = text || barMsg(); m.classList.toggle("bad", !!(text && bad)); m.classList.toggle("say", !!text); subFade(m.closest(".pde-sub")); }
   function cancel(){ if (!E || !E.ed) return; const p = E.ed.e.p; E.ed = null; paint(p); bar(); }
   // force: the editor is going away (the reader closed), so letters the font can't draw become "?" rather than being lost
   function commit(force){
@@ -4111,7 +4111,10 @@ function pdrAsk(pages, q, prev, max){
       <span class="mini pde-note${E.signed && !e ? " warn" : ""}" id="pdeMsg" aria-live="polite" title="${esc(msg)}">${esc(msg)}</span></div>`;
   }
   function subFade(sub){
-    if (!sub) return; const max = sub.scrollWidth - sub.clientWidth, x = Math.abs(sub.scrollLeft);
+    if (!sub) return; let max = sub.scrollWidth - sub.clientWidth; const x = Math.abs(sub.scrollLeft), tip = sub.querySelector("#pdeMsg:not(.say):not(.warn)");
+    // a hint that doesn't fit beside the buttons waits, rather than being cut off, when the buttons fit without it
+    if (tip && tip.textContent && x < 2) { sub.classList.remove("tight"); max = sub.scrollWidth - sub.clientWidth; if (max > 2) { sub.classList.add("tight"); const m = sub.scrollWidth - sub.clientWidth; if (m > 2) sub.classList.remove("tight"); else max = m; } }
+    if (sub.parentElement) sub.parentElement.style.setProperty("--pde-sub-h", sub.offsetHeight + "px");
     sub.classList.toggle("more-r", max > 2 && x < max - 2); sub.classList.toggle("more-l", max > 2 && x > 2);
   }
   document.addEventListener("scroll", ev => { const t = ev.target; if (t && t.classList && t.classList.contains("pde-sub")) subFade(t); }, true);
@@ -6958,6 +6961,15 @@ a.pde-mi{text-decoration:none}
 .pde-sub.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
 .pde-sub.more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
 .pde-sub.more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+.pde-sub.tight > .pde-note:not(.say):not(.warn){position:absolute;width:1px;height:1px;min-width:0;flex:none;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* on a phone the row floats over the page, so it stays solid and only what's in it fades */
+@media (max-width:760px){
+  .pdr-sheet > .pde-bar > .pde-sub.pde-sub{-webkit-mask-image:none;mask-image:none}
+  .pdr-sheet > .pde-bar:has(> .pde-sub.more-r)::after,.pdr-sheet > .pde-bar:has(> .pde-sub.more-l)::before{content:"";position:absolute;bottom:calc(100% + 7px);width:36px;height:calc(var(--pde-sub-h,48px) - 2px);pointer-events:none;z-index:1}
+  .pdr-sheet > .pde-bar:has(> .pde-sub.more-r)::after{right:9px;border-radius:0 13px 13px 0;background:linear-gradient(to right,transparent,var(--surface) 80%)}
+  .pdr-sheet > .pde-bar:has(> .pde-sub.more-l)::before{left:9px;border-radius:13px 0 0 13px;background:linear-gradient(to left,transparent,var(--surface) 80%)}
+  .pdr-sheet > .pde-bar.paneled::after,.pdr-sheet > .pde-bar.paneled::before{content:none}
+}
 /* the narrowest phones: a slimmer switch, so Ask and Study still fit beside it */
 /* on a phone the buttons for picked pages wait until a page is picked, so the pages themselves get the room */
 @media (max-width:639px){
