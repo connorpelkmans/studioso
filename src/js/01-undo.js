@@ -128,7 +128,7 @@ function applyChanges(changes, label, extra, opts){
   saveLocal();
   scheduleRender();
   // opts.quiet: the step can still be undone (Ctrl+Z, or an Undo button of the feature's own) but shows no notice, now or when undone
-  const step = {label: label || "", at: Date.now(), done: false, binned: binned.length > 0, quiet: !!(opts && opts.quiet)};
+  const step = {label: label || "", at: Date.now(), done: false, binned: binned.length > 0, quiet: !!(opts && opts.quiet), ids: changes.map(c => c.kind + ":" + c.id)};
   // Puts back what this step changed but keeps later edits to the same items (Ctrl+Z can come much later). Returns how many items kept one
   const undo = () => {
     if (step.done) return 0; step.done = true;
