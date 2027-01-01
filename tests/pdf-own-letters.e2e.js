@@ -28,9 +28,11 @@ async function chromeLike(){
     f.set(N("FontDescriptor"), ctx.register(ctx.obj({Type: "FontDescriptor", FontName: "AAAAAA+Inter-" + style, Flags: 4, ItalicAngle: 0, Ascent: 1900, Descent: -400, StemV: 80, CapHeight: 1400})));
     fonts[res] = ctx.register(f);
   }
+  const wide = (style, fs, t) => [...t].reduce((n, ch) => { const i = chars.indexOf(ch); return n + (ch === " " ? 500 : 900 + (i * 37) % 400) / 2048 * fs; }, 0);
   const line = (style, fs, x, y, t) => { let s = `BT 1 0 0 1 ${x} ${y} Tm `, cur = ""; for (const ch of t) { const [r, c] = pieces[style][ch]; if (r !== cur) { s += `/${r} ${fs} Tf `; cur = r; } s += `<${c.toString(16).padStart(2, "0")}> Tj `; } return s + "ET\n"; };
   page.node.set(N("Resources"), ctx.obj({Font: fonts}));
-  page.node.set(N("Contents"), ctx.register(ctx.flateStream(line("Bold", 17, 72, 600, HEAD) + line("Regular", 11, 72, 560, "Ranked by impact for an intelligent, active, people-oriented breed:"))));
+  page.node.set(N("Contents"), ctx.register(ctx.flateStream(line("Bold", 17, 72, 600, HEAD) + line("Regular", 11, 72, 560, "Ranked by impact for an intelligent, active, people-oriented breed:")
+    + line("Bold", 11, 90, 500, "Never punish.") + line("Regular", 11, 90 + wide("Bold", 11, "Never punish."), 500, " Stress in cats often shows up as scratching, or") + line("Regular", 11, 90, 484, "litter issues that many of their owners then wrongly take for") + line("Regular", 11, 90, 468, "a kind of spite, which it is not."))));
   return [...await d.save()];
 }
 (async () => {
@@ -62,6 +64,15 @@ async function chromeLike(){
     await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(500);
     const kept = await page.evaluate(() => { const t = document.querySelector(".pde-layer .pde-e.k-t .pde-t, .pde-layer .pde-e.k-p .pde-t"); return t && {t: t.textContent, fam: getComputedStyle(t).fontFamily, w: getComputedStyle(t).fontWeight}; });
     ok(kept && /is bored$/.test(kept.t) && /pdeG-/.test(kept.fam) && kept.w === "700", "after typing it still looks the same: " + JSON.stringify(kept));
+    // a bullet that starts with bold words, over three lines: one paragraph, its bold words bold while it's typed in
+    if (!process.env.PDF_IN) {
+      await page.keyboard.press("Escape"); await page.mouse.click(at.x + 60, at.y + 100 * at.k - 4); await page.waitForSelector(".pde-e.k-p.editing .pde-t"); await page.waitForTimeout(500);
+      const faces = () => page.evaluate(() => { const t = document.querySelector(".pde-e.k-p .pde-t"), w = document.createTreeWalker(t, 4), o = {}; let x; while ((x = w.nextNode())) { const k = getComputedStyle(x.parentElement).fontWeight; o[k] = (o[k] || "") + x.data; } return o; });
+      const f0 = await faces(); ok(/^Neverpunish\.$/.test((f0[700] || "").replace(/\s/g, "")) && /which it is not\.$/.test(f0[400]), "a bullet's bold words are bold in the box: " + JSON.stringify(f0));
+      await page.keyboard.press("Control+Home"); for (let k = 0; k < 5; k++) await page.keyboard.press("ArrowRight"); await page.keyboard.type(" ever"); await page.keyboard.press("Control+End"); await page.keyboard.type(" Be kind."); await page.waitForTimeout(300);
+      await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(500);
+      const f1 = await faces(); ok(/^Nevereverpunish\.$/.test((f1[700] || "").replace(/\s/g, "")) && /it is not\. Be kind\.$/.test(f1[400].trim()), "words typed among them are bold too, and the end is plain: " + JSON.stringify(f1));
+    }
     await page.click('[data-act="pde-save"]'); await page.waitForSelector("#askDlg[open] #askYes"); await page.click("#askDlg #askYes"); await page.waitForFunction(() => window.__made.length > 0, null, {timeout: 20000});
     const out = await page.evaluate(async () => { const b = new Uint8Array(await (await window.__sbProStudy.idbGet("pdf:" + window.__made[0])).arrayBuffer()), d = await window.pdfjsLib.getDocument({data: b.slice(), fontExtraProperties: true}).promise, pg = await d.getPage(1); await pg.getOperatorList(); const its = (await pg.getTextContent()).items.filter(i => i.str.trim()); const y = its.filter(i => /bo|red/.test(i.str)).map(i => i.transform[5]); return {all: its.map(i => i.str).join(""), fonts: [...new Set(its.map(i => pg.commonObjs.get(i.fontName).name))], bytes: [...b]}; });
     if (process.env.PDF_OUT) { fs.mkdirSync(process.env.PDF_OUT, {recursive: true}); fs.writeFileSync(path.join(process.env.PDF_OUT, "own-letters.pdf"), Buffer.from(out.bytes)); }
