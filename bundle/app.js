@@ -121894,10 +121894,10 @@ function pdeEntryNum(title){
 // that page, or null when it starts at the top, so the page before is the last). top: the page's top in page units, for each page
 function pdeChapterEnds(entries, nPages, top){
   return entries.map((e, k) => {
-    const nx = entries.slice(k + 1).find(x => x.lv <= e.lv && (x.p > e.p || (x.p === e.p && x.y != null && e.y != null && x.y < e.y - 1)));
+    const nx = entries.slice(k + 1).find(x => x.lv <= e.lv && (x.p > e.p || (x.p === e.p && ((x.c || 0) > (e.c || 0) || ((x.c || 0) === (e.c || 0) && x.y != null && e.y != null && x.y < e.y - 1)))));
     if (!nx) return {p: nPages, y: null};
-    const t = top ? top(nx.p) : null, nearTop = nx.y == null || t == null || nx.y >= t - 0.12 * Math.abs(t);
-    return nearTop ? {p: Math.max(e.p, nx.p - 1), y: null} : {p: nx.p, y: nx.y};
+    const t = top ? top(nx.p) : null, nearTop = !nx.c && (nx.y == null || t == null || nx.y >= t - 0.12 * Math.abs(t));
+    return nearTop ? {p: Math.max(e.p, nx.p - 1), y: null} : nx.c ? {p: nx.p, y: nx.y, c: nx.c} : {p: nx.p, y: nx.y};
   });
 }
 
@@ -121964,11 +121964,14 @@ function pdeDetectFields(bytes, items){
   const words = (x0, y0, x1, y1) => items.some(it => it.str.replace(/_/g, "").trim() && it.o[0] < x1 && it.o[0] + it.w > x0 && it.o[1] + it.fs * 0.3 > y0 && it.o[1] < y1);
   const add = c => { if (c.w < 8 || c.h < 6) return; if (seen.some(s => !(c.x + c.w < s.x || s.x + s.w < c.x || c.y + c.h < s.y || s.y + s.h < c.y))) return; seen.push(c); out.push(c); };
   const lineSize = y => { let best = 12; let d0 = 1e9; items.forEach(it => { const d = Math.abs(it.o[1] - y); if (d < d0 && d < 40) { d0 = d; best = it.fs; } }); return best; };
+  // (the top edge of a table or a box isn't a blank to write over: lines go down from both its ends, and none up)
+  const ups = segs.filter(g => Math.abs(g.a[0] - g.b[0]) < 1 && Math.abs(g.a[1] - g.b[1]) >= 8).map(g => ({x: g.a[0], y0: Math.min(g.a[1], g.b[1]), y1: Math.max(g.a[1], g.b[1])})).concat(rects.filter(r => r.x1 - r.x0 <= 2.5 && r.y1 - r.y0 >= 8).map(r => ({x: (r.x0 + r.x1) / 2, y0: r.y0, y1: r.y1})));
+  const topEdge = (x0, x1, y) => [x0, x1].every(x => ups.some(u => Math.abs(u.x - x) < 3 && u.y0 < y - 6 && Math.abs(u.y1 - y) < 3) && !ups.some(u => Math.abs(u.x - x) < 3 && u.y1 > y + 6));
   // drawn blank lines: long and level, nothing written on them
   segs.forEach(sg => { const dx = Math.abs(sg.b[0] - sg.a[0]), dy = Math.abs(sg.b[1] - sg.a[1]); if (dy > 1 || dx < 36) return; const y = Math.min(sg.a[1], sg.b[1]), x0 = Math.min(sg.a[0], sg.b[0]), h = Math.min(22, lineSize(y) * 1.5);
-    if (!words(x0 + 2, y + 1, x0 + dx - 2, y + h)) add({ft: "text", x: x0, y: y + 1, w: dx, h}); });
+    if (!topEdge(x0, x0 + dx, y) && !words(x0 + 2, y + 1, x0 + dx - 2, y + h)) add({ft: "text", x: x0, y: y + 1, w: dx, h}); });
   rects.forEach(r => { const w = r.x1 - r.x0, h = r.y1 - r.y0;
-    if (h <= 2.5 && w >= 36 && r.fill) { const hh = Math.min(22, lineSize(r.y1) * 1.5); if (!words(r.x0 + 2, r.y1, r.x1 - 2, r.y1 + hh)) add({ft: "text", x: r.x0, y: r.y1 + 1, w, h: hh}); return; }
+    if (h <= 2.5 && w >= 36 && r.fill) { const hh = Math.min(22, lineSize(r.y1) * 1.5); if (!topEdge(r.x0, r.x1, r.y1) && !words(r.x0 + 2, r.y1, r.x1 - 2, r.y1 + hh)) add({ft: "text", x: r.x0, y: r.y1 + 1, w, h: hh}); return; }
     if (w >= 6 && w <= 22 && h >= 6 && h <= 22 && Math.abs(w - h) < 3 && r.stroke && !words(r.x0, r.y0, r.x1, r.y1)) { add({ft: "check", x: r.x0, y: r.y0, w, h}); return; }
     if (r.stroke && w >= 60 && h >= 14 && h < 400 && !words(r.x0 + 2, r.y0 + 2, r.x1 - 2, r.y1 - 2)) add({ft: h > 34 ? "multi" : "text", x: r.x0 + 1, y: r.y0 + 1, w: w - 2, h: h - 2});
   });
@@ -122371,6 +122374,8 @@ async function pdeBake(L, bytes, edits, opts){
     for (const e of list) if (e.k === "s") { const op = await pdeObj(L, doc, page, pdeShapeBox(e), "s", null, pdeShapeOps(e)); objOps += op || pdeShapeOps(e); }
     const infoOf = k => { const j = owner.indexOf(k); return j >= 0 ? info[j] : null; };
     const later = [], fills = [];
+    // (the font's own table says which code is a space: where its letters are numbered in turn, 32 can be an "I")
+    const isSpace = (f, c, step) => f.uni && f.uni.has(c) ? f.uni.get(c) === " " : step === 1 && c === 32;
     // a run of codes in the PDF's own font, as TJ, spreading the spaces by extra
     const tj = (f, codes, extra, I) => {
       const step = f.two ? 2 : 1;
@@ -122385,12 +122390,12 @@ async function pdeBake(L, bytes, edits, opts){
       const parts = []; let run = [];
       for (let j = 0; j + step <= codes.length; j += step) {
         const c = step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]; for (let t = 0; t < step; t++) run.push(codes[j + t]);
-        if ((step === 1 && c === 32) || (f.uni && f.uni.get(c) === " ")) { parts.push(pdeHex(Uint8Array.from(run)), pdeFmt(-extra / pdeKx(I) * 1000 / (I.fs * I.th))); run = []; }
+        if (isSpace(f, c, step)) { parts.push(pdeHex(Uint8Array.from(run)), pdeFmt(-extra / pdeKx(I) * 1000 / (I.fs * I.th))); run = []; }
       }
       if (run.length) parts.push(pdeHex(Uint8Array.from(run)));
       return parts.join(" ");
     };
-    const spacesIn = (f, codes) => { if (codes.sp) return codes.sp.length; const step = f.two ? 2 : 1; let n = 0; for (let j = 0; j + step <= codes.length; j += step) { const c = step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]; if ((step === 1 && c === 32) || (f.uni && f.uni.get(c) === " ")) n++; } return n; };
+    const spacesIn = (f, codes) => { if (codes.sp) return codes.sp.length; const step = f.two ? 2 : 1; let n = 0; for (let j = 0; j + step <= codes.length; j += step) { const c = step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]; if (isSpace(f, c, step)) n++; } return n; };
     const marked = fn => (e, k) => { const at = over.length; fn(e, k); if (over.length > at) over = over.slice(0, at) + "/SBEdit BMC\n" + over.slice(at) + "EMC\n"; };   // (pdeInPlace)
     repl.forEach(marked((e, k) => {
       if (e.k === "w" || !e.t) return;
@@ -122442,10 +122447,11 @@ async function pdeBake(L, bytes, edits, opts){
           return;
         }
         // a line with letters its font doesn't have: piece by piece, those in their look-alike
+        const gaps = segs.reduce((n, g) => n + (g.codes ? spacesIn(g.J.font, g.codes) : 0), 0), more = e.al === "j" && !l.end && gaps ? Math.max(0, (e.W - (l.ind || 0) - meas(l.t)) / gaps) : 0;
         let off = 0;
         for (const g of segs) {
           const px = x + off * Math.cos(a), py = y + off * Math.sin(a);
-          if (g.codes) { over += `q BT 0 Tw 0 Tr ${pdeRgbOp(color)} rg ${mz.concat([px, py]).map(pdeFmt).join(" ")} Tm ${op(g)} ${pdeShow(g.J.font, tj(g.J.font, g.codes, 0, g.J), g.J.fs)} ET Q\n`; off += pdeMeasureIn(g.J)(g.t) * z; }
+          if (g.codes) { over += `q BT 0 Tw 0 Tr ${pdeRgbOp(color)} rg ${mz.concat([px, py]).map(pdeFmt).join(" ")} Tm ${op(g)} ${pdeShow(g.J.font, tj(g.J.font, g.codes, more / z, g.J), g.J.fs)} ET Q\n`; off += pdeMeasureIn(g.J)(g.t) * z + more * spacesIn(g.J.font, g.codes); }
           else { const st = faces[g.q] || e; fill({t: g.t, f: st.f, b: st.b, i: st.i}, px, py); off += fbs[g.q](g.t); }
         }
       });
@@ -122719,7 +122725,13 @@ function pdeFlowPlan(pages, box){
   if (!all.length || all.some(b => b.y1 - b.y0 > box.top - box.bot)) return null;
   const sorted = gaps.slice().sort((a, b) => a - b), line = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : 6, wide = sorted.filter(g => g > line * 1.3), para = wide.length ? wide[Math.floor((wide.length - 1) / 2)] : line * 1.8;
   // between two pages: a sentence that runs on gets a line's space, anything else a paragraph's
-  const join = (a, b) => !a.head && !b.head && a.t && b.t && (/^[a-z(]/.test(b.t) || !/[.!?:;”"')\]]\s*$/.test(a.t)) ? line : Math.max(para, line);
+  // (items of one list: the space its others have)
+  const dot = b => /^[•◦▪‣·●○■–-]\s?\S/.test(b.t || ""), lg = all.filter(b => b.gap != null && dot(b) && b.up && (dot(b.up) || !b.up.head)).map(b => b.gap).sort((a, b) => a - b), list = lg.length ? lg[Math.floor((lg.length - 1) / 2)] : null;
+  // (a list whose dots are drawings: lines set in from the margin, as far in as each other)
+  const inX = b => b.items && b.items.length ? Math.min(...b.items.map(i => i.x)) : null, edge = Math.min(...all.map(inX).filter(x => x != null)), set = b => { const x = inX(b); return x != null && x > edge + 8 ? x : null; };
+  const inset = (a, b) => { const x = set(b); if (x == null || a.head || set(a) == null || Math.abs(set(a) - x) > 1 || !/[.!?:;”"')\]]\s*$/.test(a.t || "")) return null;
+    const g = all.filter(z => z.gap != null && z.up && [z, z.up].every(q => set(q) != null && Math.abs(set(q) - x) < 1)).map(z => z.gap).sort((p, q) => p - q), big = g.filter(z => z > line * 1.2), use = big.length ? big : g; return use.length ? use[Math.floor((use.length - 1) / 2)] : null; };
+  const join = (a, b) => inset(a, b) != null ? inset(a, b) : list != null && dot(b) && !a.head ? list : !a.head && !b.head && a.t && b.t && (/^[a-z(]/.test(b.t) || !/[.!?:;”"')\]]\s*$/.test(a.t)) ? line : Math.max(para, line);
   const out = [[]]; let y = box.top;
   for (let i = 0; i < all.length; i++) {
     const b = all[i], prev = all[i - 1], cur = out[out.length - 1];
@@ -122755,7 +122767,8 @@ async function pdeFlow(L, bytes, plan){
     const res = {}, parts = [], annots = [], first = srcOf(x[0].p); let num = 0;
     for (const s of x) {
       const pg = srcOf(s.p), B = pg.box, far = 20000;
-      const r = pdeStrip(pg.content, [{o: [B.x - far, s.y1], r: 0, w: B.width + 2 * far, y0: 0, y1: far, tol: 0}, {o: [B.x - far, s.y0 - far], r: 0, w: B.width + 2 * far, y0: 0, y1: far, tol: 0}], pg.fontOf);
+      const r = pdeStrip(pg.content, [{o: [B.x - far, s.y1], r: 0, w: B.width + 2 * far, y0: 0, y1: far, tol: 0}, {o: [B.x - far, s.y0 - far], r: 0, w: B.width + 2 * far, y0: 0, y1: far, tol: 0}]
+        .concat(s.x1 == null ? [] : [{o: [s.x0 - far, s.y0], r: 0, w: far, y0: 0, y1: s.y1 - s.y0, tol: 0}, {o: [s.x1, s.y0], r: 0, w: far, y0: 0, y1: s.y1 - s.y0, tol: 0}]), pg.fontOf), dx = s.dx || 0, left = s.x1 == null ? B.x : s.x0, wide = s.x1 == null ? B.width : s.x1 - s.x0;
       // two pages can call different fonts or pictures by the same name: the second one's gets a new name
       const ren = {}, dict = pg.res instanceof L.PDFDict ? pg.res : null;
       if (dict) for (const [k, v] of dict.entries()) {
@@ -122773,11 +122786,11 @@ async function pdeFlow(L, bytes, plan){
           bits.push(content.subarray(from, o.s), enc8(txt.join(" ") + " " + o.op)); from = o.e; }
         bits.push(content.subarray(from)); content = concatU8(bits);
       }
-      parts.push(enc8(`q ${pdeFmt(B.x)} ${pdeFmt(s.y0 + s.dy)} ${pdeFmt(B.width)} ${pdeFmt(s.y1 - s.y0)} re W n 1 0 0 1 0 ${pdeFmt(s.dy)} cm\n` + "q\n".repeat(1 + r.under)), content, enc8("\n" + "Q\n".repeat(r.open) + "Q\nQ\n"));
+      parts.push(enc8(`q ${pdeFmt(left + dx)} ${pdeFmt(s.y0 + s.dy)} ${pdeFmt(wide)} ${pdeFmt(s.y1 - s.y0)} re W n 1 0 0 1 ${pdeFmt(dx)} ${pdeFmt(s.dy)} cm\n` + "q\n".repeat(1 + r.under)), content, enc8("\n" + "Q\n".repeat(r.open) + "Q\nQ\n"));
       for (const ref of pg.annots) {
         const d = at(ref), R = d instanceof L.PDFDict ? at(d.get(N("Rect"))) : null; if (!(R instanceof L.PDFArray) || R.size() !== 4) continue;
-        const v = R.asArray().map(q => { const m = at(q); return m instanceof L.PDFNumber ? m.asNumber() : NaN; }), mid = (v[1] + v[3]) / 2; if (!(mid >= s.y0 && mid < s.y1)) continue;
-        const move = (arr, odd) => { for (let j = odd; j < arr.size(); j += 2) { const m = at(arr.get(j)); if (m instanceof L.PDFNumber) arr.set(j, L.PDFNumber.of(m.asNumber() + s.dy)); } };
+        const v = R.asArray().map(q => { const m = at(q); return m instanceof L.PDFNumber ? m.asNumber() : NaN; }), mid = (v[1] + v[3]) / 2; if (!(mid >= s.y0 && mid < s.y1)) continue; if (s.x1 != null) { const mx = (v[0] + v[2]) / 2; if (mx < s.x0 || mx >= s.x1) continue; }
+        const move = (arr, odd) => { for (let j = odd; j < arr.size(); j += 2) { const m = at(arr.get(j)); if (m instanceof L.PDFNumber) arr.set(j, L.PDFNumber.of(m.asNumber() + (odd ? s.dy : dx))); } if (odd && dx) move(arr, 0); };
         move(R, 1); for (const k of ["QuadPoints", "Vertices", "L", "CL"]) { const q = at(d.get(N(k))); if (q instanceof L.PDFArray) move(q, 1); }
         { const q = at(d.get(N("InkList"))); if (q instanceof L.PDFArray) q.asArray().forEach(z => { if (at(z) instanceof L.PDFArray) move(at(z), 1); }); }
         annots.push([ref, d]);
@@ -123125,11 +123138,11 @@ function pdrAsk(pages, q, prev, max){
         const name = String((obj && obj.name) || "").replace(/^[A-Z]{6}\+/, ""), fam = String(st.fontFamily || "");
         const kind = pdeFamOf(name), mono = kind === "c" || (!kind && fam === "monospace"), serif = !mono && kind !== "h" && (kind === "t" || fam === "serif");
         const asc = Number.isFinite(st.ascent) && st.ascent > 0.5 ? Math.min(1.05, st.ascent) : 0.9, desc = Number.isFinite(st.descent) && st.descent < 0 ? Math.max(-0.35, st.descent) : -0.22;
-        return {str: it.str, o: [tx[4], tx[5]], r: Math.round(Math.atan2(tx[1], tx[0]) * 180 / Math.PI * 100) / 100, w: it.width, fs, y0: desc * fs, y1: asc * fs, fn: it.fontName,
+        return {str: it.str, o: [tx[4], tx[5]], r: Math.round(Math.atan2(tx[1], tx[0]) * 180 / Math.PI * 100) / 100, w: it.width, fs, y0: desc * fs, y1: asc * fs, fn: it.fontName, fk: obj && obj.isType3Font && obj.name ? obj.name + "|" + (obj.fontMatrix || []).join() : "",
           f: mono ? "c" : serif ? "t" : "h", b: /bold|black|heavy|semibold|demi/i.test(name) || !!(obj && obj.bold) ? 1 : 0, i: /italic|oblique/i.test(name) || !!(obj && obj.italic) ? 1 : 0,
           cf: cssName(name, mono ? "c" : serif ? "t" : "h")};
       });
-    })().then(pdeJoinRuns));
+    })().then(items => { const one = new Map(); items.forEach(it => { if (!it.fk) return; if (one.has(it.fk)) it.fn = one.get(it.fk); else one.set(it.fk, it.fn); delete it.fk; }); return items; }).then(pdeJoinRuns));
     try { return await S.text.get(n); } catch (e) { S.text.delete(n); return []; }   // (tried again next time, not remembered as a page without words)
   }
   // a font's name as CSS, with a look-alike after it ("TimesNewRomanPS-BoldMT" is "Times New Roman")
@@ -123210,6 +123223,7 @@ function pdrAsk(pages, q, prev, max){
           const o = get(cur), f = famOf(cur); if (!o || !f || o.missingFile || o.vertical) { if (f) f.bad = true; continue; }
           for (const g of a[0]) { if (!g || typeof g !== "object") continue; const u = g.unicode === "\u00a0" ? " " : g.unicode; if (!u || [...u].length !== 1 || f.g.has(u)) continue;
             let path = null; if (o.isType3Font) path = drawn(o, g); else { const z = get(cur + "_path_" + g.fontChar); path = z && z.path && typeof z.path.length === "number" ? z.path : z || !u.trim() ? [] : null; if (!(path && path.length) && u.trim()) path = null; }
+            if (!u.trim()) path = [];   // (a cut-down font may draw its "no such letter" box for a space)
             if (path) f.g.set(u, {w: g.width * (o.isType3Font ? (o.fontMatrix || [0.001])[0] : 0.001), path}); }
         }
       }
@@ -123239,7 +123253,7 @@ function pdrAsk(pages, q, prev, max){
   function ownCss(e, st){
     if (e.ff || e.keep === false || e.styled || (e.k !== "t" && e.k !== "p")) return "";
     const pr = probeOf(e); if (pr && !pr.keep && e.t !== e.old) return "";
-    return shapeCss(e.p, st ? st.o : e.k === "p" ? ((e.lines || [])[0] || {}).o : e.o, e.t);
+    return shapeCss(e.p, st ? st.o : e.runs && e.sty && e.sty[0] && e.sty[0].o ? e.sty[0].o : e.k === "p" ? ((e.lines || [])[0] || {}).o : e.o, e.t);
   }
   // How wide a string is, in page units, in the font a paragraph will be saved in (null until the libraries are loaded)
   function measurer(e){
@@ -123368,12 +123382,12 @@ function pdrAsk(pages, q, prev, max){
       const covers = (e.lines || []).map(l => { const lf = frame(pg, l.o, e.r || 0); return `<i class="pde-cover" style="left:${px(lf.x - f.x - pad * s)};top:${px(lf.y - f.y - coverY(l, e.fs, s)[1] * s)};width:${px((l.w + pad * 2) * s)};height:${px((coverY(l, e.fs, s)[1] - coverY(l, e.fs, s)[0]) * s)};background:${esc(e.bg || "#fff")}"></i>`; }).join("");
       let body;
       // while it's typed in, the browser wraps it: the whole box is as much narrower or wider as the font is, so it wraps about where it will
-      const kAll = fitK(String(e.t || "").replace(/\s+/g, " ").slice(0, 400)), whole = (extra) => `<div class="pde-t pde-pt"${extra} style="top:${px(top)};width:${px(e.W * s / kAll)};font:${font}/${px(lhp)} ${esc(css)};color:${color};text-align:${e.al === "j" ? "justify" : "left"}${ind ? `;text-indent:${px(ind * s / kAll)}` : ""}${sx(kAll).replace("0 50%", "0 0")}">${esc(e.t || "")}</div>`;
+      const lineHtml = t => !mixed ? esc(t) : pdeSegs(t).map(g => { if (!g.s) return esc(g.t); const fc = faceOf(g.s); return `<span style="font:${fc.font} 1em ${esc(fc.css)};line-height:inherit">${esc(g.t)}</span>`; }).join("");
+      const kAll = fitK(mixed ? marked(e).slice(0, 400) : String(e.t || "").replace(/\s+/g, " ").slice(0, 400)), whole = (extra) => `<div class="pde-t pde-pt"${extra} style="top:${px(top)};width:${px(e.W * s / kAll)};font:${font}/${px(lhp)} ${esc(css)};color:${color};text-align:${e.al === "j" ? "justify" : "left"}${ind ? `;text-indent:${px(ind * s / kAll)}` : ""}${sx(kAll).replace("0 50%", "0 0")}">${lineHtml(marked(e) || "")}</div>`;
       if (editing) body = whole(ce);
       else {
         // the lines as they'll be saved (the same breaks), or the browser's wrapping until the fonts are measured
         const lines = m ? pdeWrap(marked(e), e.W, m, ind) : null;
-        const lineHtml = t => !mixed ? esc(t) : pdeSegs(t).map(g => { if (!g.s) return esc(g.t); const fc = faceOf(g.s); return `<span style="font:${fc.font} 1em ${esc(fc.css)}">${esc(g.t)}</span>`; }).join("");
         body = lines ? `<div class="pde-t pde-pt" style="top:${px(top)};width:${px(e.W * s)};font:${font}/${px(lhp)} ${esc(css)};color:${color}">${lines.map(l => {
           const li = (l.ind || 0) * s, just = e.al === "j" && !l.end && / /.test(l.t), k = fitK(l.t);
           // a justified line is spread to the paragraph's width (squeezed first when the look-alike font is wider than it)
@@ -123576,8 +123590,10 @@ function pdrAsk(pages, q, prev, max){
   }
   function setCaret(t, a, b){
     try {
-      const tn = t.firstChild || t.appendChild(document.createTextNode("")), len = tn.textContent.length, r = document.createRange();
-      r.setStart(tn, Math.min(a, len)); r.setEnd(tn, Math.min(b, len)); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      // (the words may be in pieces, where some are bold or italic)
+      if (!t.firstChild) t.appendChild(document.createTextNode(""));
+      const r = document.createRange(), at = k => { const w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let x = null, y; while ((y = w.nextNode())) { x = y; if (k <= y.length) return [y, k]; k -= y.length; } return x ? [x, x.length] : [t, 0]; };
+      r.setStart(...at(a)); r.setEnd(...at(b)); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
     } catch (e) {}
   }
   const textOf = t => (t.innerText != null ? t.innerText : t.textContent).replace(/\n$/, "");
@@ -123694,7 +123710,8 @@ function pdrAsk(pages, q, prev, max){
     lines.sort((a, b) => b.o[1] - a.o[1]);
     let k = lines.findIndex(l => Math.abs(l.o[1] - o[1]) < l.fs * 0.3 && o[0] >= l.x0 - l.fs && o[0] <= l.x1 + l.fs); if (k < 0) return null;
     { const me = lines[k]; const col = lines.filter(l => l === me || (l.x0 < me.x1 + me.fs * 2 && l.x1 > me.x0 - me.fs * 2)); lines.length = 0; lines.push(...col); k = lines.indexOf(me); }
-    const like = (a, b) => Math.abs(a.fs - b.fs) < a.fs * 0.06 && a.fn === b.fn;
+    // (the same font, or a piece in it: a bullet that starts with bold words goes on in the plain ones)
+    const like = (a, b) => Math.abs(a.fs - b.fs) < a.fs * 0.06 && (a.fn === b.fn || a.items.some(i => i.fn === b.items[0].fn) || b.items.some(i => i.fn === a.items[a.items.length - 1].fn));
     // where this column's lines wrap: its widest line with the same left edge
     // (the lines around this one in the same run of text: an inset block such as an abstract wraps short of the page's other text)
     const me = lines[k], near = (a, b) => like(a, b) && a.o[1] - b.o[1] < me.fs * 3.2 && Math.abs(a.x0 - b.x0) < me.fs * 4.6;
@@ -124593,7 +124610,7 @@ function pdrAsk(pages, q, prev, max){
     if (ol && ol.length) {
       const walk = async (items, lv) => { for (const it of items.slice(0, 600)) {
         let d = it.dest; try { if (typeof d === "string") d = await r.doc.getDestination(d); } catch (e) { d = null; }
-        const p = await destPage(d); if (p) out.push({t: String(it.title || "Untitled").trim().slice(0, 160), p, y: Array.isArray(d) && d[1] && d[1].name === "XYZ" && Number.isFinite(d[3]) ? d[3] : null, lv});
+        const p = await destPage(d); if (p) out.push({t: String(it.title || "Untitled").trim().slice(0, 160), p, y: Array.isArray(d) && d[1] && d[1].name === "XYZ" && Number.isFinite(d[3]) ? d[3] : null, x: Array.isArray(d) && Number.isFinite(d[2]) ? d[2] : null, lv});
         if (it.items && it.items.length && lv < 2) await walk(it.items, lv + 1); } };
       await walk(ol, 0);
     }
@@ -124611,12 +124628,26 @@ function pdrAsk(pages, q, prev, max){
         const it = hits[0], key = pdeEntryNum(it.str) || it.str.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
         // a title on the line just after "Chapter 3" ("Cells and Their Parts")
         const after = items.filter(x => x !== it && x.o[1] < it.o[1] && x.o[1] > it.o[1] - it.fs * 3 && x.fs >= mid * 1.1)[0];
-        out.push({t: (it.str.trim() + (after && !/[:.]$/.test(it.str.trim()) ? ": " + after.str.trim() : "")).slice(0, 160), p: n, y: it.o[1] + it.y1 + it.fs * 0.3, lv: 0});
+        out.push({t: (it.str.trim() + (after && !/[:.]$/.test(it.str.trim()) ? ": " + after.str.trim() : "")).slice(0, 160), p: n, y: it.o[1] + it.y1 + it.fs * 0.3, x: it.o[0], lv: 0});
+      }
+      // a handout, a paper or one chapter: its numbered headings ("3.2 The transition…", "4. Discussion"), each a line of its own in a look of its own
+      if (out.length <= 1 && nP <= 120) {
+        const found = [];
+        for (let n = 1; n <= nP; n++) {
+          if (E !== S) return [];
+          const items = (await pageInfo(n)).filter(it => Math.abs(it.r || 0) < 0.5), by = new Map(); items.forEach(it => by.set(it.fn, (by.get(it.fn) || 0) + it.str.length)); const main = [...by].sort((a, b) => b[1] - a[1])[0]; if (!main) continue;
+          const sizes = items.filter(it => it.fn === main[0]).map(it => it.fs).sort((a, b) => a - b), mid = sizes[Math.floor(sizes.length / 2)];
+          items.forEach(it => { const m = /^\s*((?:\d{1,2}\.)*\d{1,2})[.)]?\s+(?=[A-Z“"])/.exec(it.str); if (!m || it.str.length > 120 || !(it.fs >= mid * 1.12 || (it.b && it.fn !== main[0] && it.fs >= mid * 0.98))) return;
+            if (items.some(x => x !== it && Math.abs(x.o[1] - it.o[1]) < 2 && x.fn !== it.fn && x.o[0] > it.o[0] && x.o[0] < it.o[0] + it.w + it.fs * 2)) return;
+            found.push({t: it.str.trim().slice(0, 160), p: n, y: it.o[1] + it.y1 + it.fs * 0.3, x: it.o[0], num: m[1], dots: m[1].split(".").length, sec: 1}); });
+        }
+        if (found.length >= 2) { const least = Math.min(...found.map(e => e.dots)), up = out.length; found.forEach(e => out.push({t: e.t, p: e.p, y: e.y, x: e.x, sec: 1, lv: Math.min(2, e.dots - least + up)})); }
       }
     }
-    out.sort((a, b) => a.p - b.p || (b.y || 0) - (a.y || 0));
+    for (const e of out) e.c = e.x != null && e.y != null ? await colOf(e.p, e.x) : 0;
+    out.sort((a, b) => a.p - b.p || a.c - b.c || (b.y == null ? 1e6 : b.y) - (a.y == null ? 1e6 : a.y));
     const tops = new Map(); for (const e of out) if (!tops.has(e.p)) { try { const pg = await r.doc.getPage(e.p); tops.set(e.p, pg.view[3]); } catch (err) {} }
-    for (const e of out) { const t = tops.get(e.p); if (e.y != null && t != null && e.y >= t - 0.12 * t) e.y = null; }
+    for (const e of out) { const t = tops.get(e.p); if (e.y != null && t != null && !e.c && e.y >= t - 0.12 * t) e.y = null; }
     const ends = pdeChapterEnds(out, nP, p => tops.get(p));
     out.forEach((e, k) => { e.end = ends[k]; e.num = pdeEntryNum(e.t); });
     if (E === S) S.chap = out;
@@ -124629,11 +124660,45 @@ function pdrAsk(pages, q, prev, max){
     if (labels) { const k = labels.findIndex(x => String(x || "").trim().toLowerCase() === t); if (k >= 0) return k + 1; }
     const v = Math.round(Number(t)); return v >= 1 && v <= n ? v : 0;
   }
+  // two columns on a page: {g: the middle of the space between them, top: where the page's full-width lines (a title) end}, or null
+  async function colsAt(p){
+    const S = E; S.cols = S.cols || new Map(); if (S.cols.has(p)) return S.cols.get(p);
+    const pg = await R().doc.getPage(p), [x0, y0, x1, y1] = pg.view, W = x1 - x0, H = y1 - y0, its = pg.rotate ? [] : (await pageInfo(p)).filter(it => Math.abs(it.r || 0) < 0.5 && it.o[1] < y1 - H * 0.05 && it.o[1] > y0 + H * 0.07); let out = null;
+    if (its.length > 12) {
+      let best = null; for (let g = x0 + W * 0.4; g <= x0 + W * 0.6; g += 2) { const over = its.filter(it => it.o[0] < g - 1 && it.o[0] + it.w > g + 1); if (!best || over.length < best.over.length) best = {g, n: 1, over}; else if (over.length === best.over.length && Math.abs(g - best.g - best.n * 2) < 0.1) best.n++; }
+      const mid = best.g + best.n - 1, width = side => { const by = new Map(); its.forEach(it => { if (best.over.includes(it) || (it.o[0] > best.g) !== side) return; const k = Math.round(it.o[1] / 3), v = by.get(k) || [1e9, -1e9]; by.set(k, [Math.min(v[0], it.o[0]), Math.max(v[1], it.o[0] + it.w)]); }); const w = [...by.values()].map(v => v[1] - v[0]).sort((a, b) => a - b); return w.length < 6 ? 0 : w[Math.floor(w.length / 2)]; };
+      if (best.over.length <= its.length * 0.1 && width(false) > W * 0.24 && width(true) > W * 0.24) { const high = best.over.filter(it => it.o[1] > y0 + H * 0.5); out = {g: mid, top: high.length ? Math.min(...high.map(it => it.o[1] + it.y0)) : y1}; }
+    }
+    S.cols.set(p, out); return out;
+  }
+  // which of the two columns something starting at x is in
+  const colOf = async (p, x) => { if (x == null) return 0; const c = await colsAt(p); return c && x > c.g ? 1 : 0; };
+  // the title an "ends with" phrase is, when it's a whole heading: the part then goes on to the next one like it (or the last page)
+  async function sectionEnd(hit, q){
+    const r = R(), it = hit.it, strip = t => normW(t).replace(/^(\d+ )+/, ""), same = (await pageInfo(hit.p)).filter(x => Math.abs(x.o[1] - it.o[1]) < 2 && Math.abs(x.o[0] - it.o[0]) < it.w + 400);
+    if (strip(same.filter(x => x.o[0] >= it.o[0] - 1 && !(x.o[0] > it.o[0] + it.w + it.fs * 2)).map(x => x.str).join(" ")) !== strip(q)) return null;
+    const items = await pageInfo(hit.p), sizes = items.map(x => x.fs).sort((a, b) => a - b), mid = sizes[Math.floor((sizes.length - 1) / 2)] || 10, body = new Map(); items.forEach(x => body.set(x.fn, (body.get(x.fn) || 0) + x.str.length));
+    const main = [...body].sort((a, b) => b[1] - a[1])[0]; if (!(it.fs >= mid * 1.12 || (it.fn !== main[0] && it.b))) return null;
+    const c0 = await colOf(hit.p, it.o[0]), name = async (p, fn) => { const pg = await r.doc.getPage(p); try { const o = pg.commonObjs.has(fn) ? pg.commonObjs.get(fn) : null; return o && o.name || fn; } catch (e) { return fn; } }, n0 = await name(hit.p, it.fn);
+    for (let p = hit.p; p <= Math.min(r.doc.numPages, hit.p + 60); p++) {
+      const list = await pageInfo(p), cands = [];
+      for (const x of list) { if (Math.abs(x.fs - it.fs) > it.fs * 0.03 || x.b !== it.b || Math.abs(x.r || 0) > 0.5) continue; const c = await colOf(p, x.o[0]); if (p === hit.p && !(c > c0 || (c === c0 && x.o[1] < it.o[1] - it.fs * 1.5))) continue;
+        // (a line of its own, in the same letters: not bold words at the start of a sentence)
+        if (list.some(y => y !== x && Math.abs(y.o[1] - x.o[1]) < 2 && y.fn !== x.fn && y.o[0] > x.o[0] && y.o[0] < x.o[0] + x.w + x.fs * 2)) continue; if (await name(p, x.fn) !== n0) continue; cands.push({x, c}); }
+      if (!cands.length) continue;
+      const z = cands.sort((a, b) => a.c - b.c || b.x.o[1] - a.x.o[1])[0], v = (await r.doc.getPage(p)).view, y = z.x.o[1] + z.x.y1 + z.x.fs * 0.3;
+      if (p > hit.p && !z.c && y > v[3] - (v[3] - v[1]) * 0.12) return {p: p - 1, y: null, c: 0};
+      return {p, y, c: z.c};
+    }
+    return r.doc.numPages - hit.p <= 8 ? {p: r.doc.numPages, y: null, c: 0} : null;
+  }
   // where a phrase is, from a page on: {p, it} (the first line that has it, its words read across lines)
   async function phraseAt(q, from, after){
     const r = R(), want = normW(q); if (!want) return null;
     for (let n = from || 1; n <= r.doc.numPages; n++) {
-      const items = await pageInfo(n);
+      // (a page in two columns: its words down one column, then the other, also in a file that has them line by line across both)
+      let items = await pageInfo(n); const two = await colsAt(n);
+      if (two) { const part = it => it.o[1] >= two.top ? 0 : it.o[0] < two.g ? 1 : 2; items = [0, 1, 2].flatMap(k => items.filter(it => part(it) === k)); }
       let text = ""; const at = [];
       items.forEach(it => { const w = normW(it.str); if (!w) return; if (text) text += " "; at.push({k: text.length, it}); text += w; });
       // after: where the words before it end ({p, k}: the page and the place in its text)
@@ -124656,14 +124721,15 @@ function pdrAsk(pages, q, prev, max){
       if (!qa.trim()) return {err: "Type the words the part starts with."};
       const s0 = await phraseAt(qa, 1, null); if (!s0) return {err: `Couldn't find “${qa.trim()}” in this PDF.`};
       const e0 = qb.trim() ? await phraseAt(qb, s0.p, {p: s0.p, k: s0.k}) : null; if (qb.trim() && !e0) return {err: `Couldn't find “${qb.trim()}” after “${qa.trim()}”.`};
-      const end = e0 || {p: nP, end: null}, flat = it => it && Math.abs(it.r || 0) < 0.5;
-      return {a: s0.p, b: end.p, top: cut && flat(s0.it) ? {p: s0.p, y: s0.it.o[1] + s0.it.y1 + s0.it.fs * 0.15} : null, bot: cut && end.end && flat(end.end) ? {p: end.p, y: end.end.o[1] + end.end.y0 - end.end.fs * 0.1} : null,
+      const sec = e0 && cut ? await sectionEnd(e0, qb) : null, end = e0 || {p: nP, end: null}, flat = it => it && Math.abs(it.r || 0) < 0.5;
+      return {a: s0.p, b: sec ? sec.p : end.p, top: cut && flat(s0.it) ? {p: s0.p, y: s0.it.o[1] + s0.it.y1 + s0.it.fs * 0.15, c: await colOf(s0.p, s0.it.o[0])} : null, through: sec ? qb.trim() : "",
+        bot: sec ? (sec.y != null ? sec : null) : cut && end.end && flat(end.end) ? {p: end.p, y: end.end.o[1] + end.end.y0 - end.end.fs * 0.1, c: await colOf(end.p, end.end.o[0])} : null,
         label: `“${qa.trim().slice(0, 40)}”${qb.trim() ? ` to “${qb.trim().slice(0, 40)}”` : ""}`};
     }
     const list = E.chap || [], ia = Number(($("#pdeSpCa") || {}).value), ib = Number(($("#pdeSpCb") || {}).value);
     const A = list[ia], B = list[Math.max(ia, ib)] || A; if (!A) return {err: "This PDF has no chapters to pick. Use Pages or Words instead."};
-    const short = e => e.num ? (e.lv ? "Section " : "Chapter ") + e.num : e.t.slice(0, 40);
-    return {a: A.p, b: Math.max(A.p, B.end.p), top: cut && A.y != null ? {p: A.p, y: A.y} : null, bot: cut && B.end.y != null ? {p: B.end.p, y: B.end.y} : null,
+    const short = e => e.num ? (e.lv || e.sec ? "Section " : "Chapter ") + e.num : e.t.slice(0, 40);
+    return {a: A.p, b: Math.max(A.p, B.end.p), top: cut && A.y != null ? {p: A.p, y: A.y, c: A.c || 0} : null, bot: cut && B.end.y != null ? {p: B.end.p, y: B.end.y, c: B.end.c || 0} : null,
       label: A === B ? short(A) : (A.num && B.num && !A.lv && !B.lv ? `Chapters ${A.num}–${B.num}` : `${short(A)} to ${short(B)}`), title: A === B ? A.t : ""};
   }
   async function splitShow(){
@@ -124671,7 +124737,7 @@ function pdrAsk(pages, q, prev, max){
     const pl = await splitPlan(); E.spPlan = pl;
     if (pl.err) { msg.textContent = pl.err; msg.classList.add("bad"); return; }
     msg.classList.remove("bad");
-    const n = pl.b - pl.a + 1; msg.textContent = `PDF page${n === 1 ? "" : "s"} ${pl.a}${n > 1 ? "–" + pl.b : ""} (${n} page${n === 1 ? "" : "s"})${pl.top || pl.bot ? ", with the rest of its first and last page left out" : ""}.`;
+    const n = pl.b - pl.a + 1; msg.textContent = `PDF page${n === 1 ? "" : "s"} ${pl.a}${n > 1 ? "–" + pl.b : ""} (${n} page${n === 1 ? "" : "s"})${pl.top || pl.bot ? ", with the rest of its first and last page left out" : ""}.${pl.through ? ` It goes to the end of “${pl.through}”.` : ""}`;
     const base = shownName(fileOf()).replace(/\.pdf$/i, "");
     if (nm && !nm.dataset.typed) nm.value = `${base} - ${pl.label.replace(/[\\/:*?"<>|“”]+/g, "")}.pdf`;
     const tt = $("#pdeSpTaskT"); if (tt && !tt.dataset.typed) tt.value = `Read ${pl.title && !/^(chapter|unit|part)\b/i.test(pl.title) ? pl.label + ": " + pl.title : pl.label}`.slice(0, 120);
@@ -124710,7 +124776,12 @@ function pdrAsk(pages, q, prev, max){
     const a = pdeParseAsk(q), set = v => { const x = dlg.querySelector(`input[name="pdeSpHow"][value="${v}"]`); if (x) x.checked = true; };
     if (!a) { const m = $("#pdeSpMsg"); if (m) { m.textContent = "Try “Chapters 3–5”, “pages 40–62” or “from The Cell to Summary”."; m.classList.add("bad"); } return; }
     if (a.kind === "pg") { set("pg"); $("#pdeSpPa").value = a.a; $("#pdeSpPb").value = a.b; }
-    else if (a.kind === "txt") { set("txt"); $("#pdeSpTa").value = a.a; $("#pdeSpTb").value = a.b; }
+    else if (a.kind === "txt") {
+      // ("from The transition to nursing school to Managing fatigue": the "to" that leaves words found in the PDF on both sides)
+      const bare = t => t.trim().replace(/^["“'‘]+|["”'’]+$/g, "").trim(), all = (/\bfrom\s+(.+)$/i.exec(String(q).replace(/\s+/g, " ").trim()) || [])[1] || "", re = /\s(?:to|until|till|through|thru)\s/gi; let m, n = 0;
+      while ((m = re.exec(all)) && n++ < 8) { const x = bare(all.slice(0, m.index)), y = bare(all.slice(m.index + m[0].length)); re.lastIndex = m.index + m[0].length - 1; if (!x || !y) continue; const h = await phraseAt(x, 1, null); if (h && await phraseAt(y, h.p, {p: h.p, k: h.k})) { a.a = x; a.b = y; break; } }
+      set("txt"); $("#pdeSpTa").value = a.a; $("#pdeSpTb").value = a.b;
+    }
     else {
       const list = await chaptersOf(), find = num => { const hits = list.map((e, k) => [e, k]).filter(([e]) => e.num === num); return hits.length ? (hits.find(([e]) => !e.lv) || hits[0])[1] : -1; };
       const ia = find(a.a), ib = find(a.b);
@@ -124719,9 +124790,52 @@ function pdrAsk(pages, q, prev, max){
     }
     splitHow();
   }
+  // the same for a paper in two columns: down the left one, then the right one, page after page. Null when something (a wide figure, a
+  // table, a page in one column) runs across both, or the columns aren't the same all the way
+  async function splitFlow2(L, bytes, pl, two){
+    await loadPdfJs(); const d = await window.pdfjsLib.getDocument({data: bytes.slice(), ...PDF_OPTS}).promise, n = d.numPages, parts = [];
+    try {
+      if (n > 40) return null;
+      const num = t => /^\W*(page\s*)?(\d+|[ivxlc]+)(\s*(of|\/)\s*\d+)?\W*$/i.test(t); let view = null, x0 = [1e9, 1e9], x1 = [-1e9, -1e9]; const sizes = [];
+      // the lines at the top and foot of its pages, and the pages they're on: a running title is at the same height on another page too
+      const rims = [], norm = t => t.replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase(), seen = (y, t, p) => rims.push({y, t: norm(t), p}), runs = (b, p) => { const t = norm(b.t); return rims.some(r => r.p !== p && r.t === t && Math.abs(r.y - b.y0) < 6); };
+      const r0 = R(); for (const q of [pl.a - 2, pl.a - 1, pl.b + 1, pl.b + 2]) if (r0 && r0.doc && q >= 1 && q <= r0.doc.numPages) { const v = (await r0.doc.getPage(q)).view, ht = v[3] - v[1]; (await pageInfo(q)).forEach(it => { const y = it.o[1] + it.y0; if (y > v[3] - ht * 0.09 || y < v[1] + ht * 0.09) seen(y, it.str, q); }); }
+      for (let p = 1; p <= n; p++) {
+        const page = await d.getPage(p), v = page.view; view = view || v; if (page.rotate || v.some((x, k) => Math.abs(x - view[k]) > 1)) return null;
+        const c0 = await colsAt(pl.a + p - 1), g = c0 ? c0.g : two.g; if (Math.abs(g - two.g) > (v[2] - v[0]) * 0.03) return null;
+        if ((await page.getAnnotations().catch(() => [])).some(a => a.subtype === "Widget")) return null;
+        const k = Math.min(2, 1600 / Math.max(v[2] - v[0], v[3] - v[1])), vp = page.getViewport({scale: k}), c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const cx = c.getContext("2d", {willReadFrequently: true}); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height); await page.render({canvasContext: cx, viewport: vp}).promise;
+        const W = c.width, H = c.height, px = cx.getImageData(0, 0, W, H).data, gx = Math.round((g - v[0]) * k), rows = [new Uint8Array(H), new Uint8Array(H)], ht = v[3] - v[1]; c.width = c.height = 0;
+        const items = (await page.getTextContent()).items.filter(it => it.str && it.str.trim()).map(it => { let f = null; try { f = page.commonObjs.has(it.fontName) ? page.commonObjs.get(it.fontName) : null; } catch (e) {} return {t: it.str, x: it.transform[4], w: it.width, y: it.transform[5], fs: Math.hypot(it.transform[2], it.transform[3]) || 10, b: !!(f && (f.bold || /bold|black|heavy|semibold|demi/i.test(f.name || "")))}; });
+        for (let y = 0; y < H; y++) { let across = 0; const at = v[3] - y / k, rim = at > v[3] - ht * 0.09 || at < v[1] + ht * 0.09;
+          for (let x = 0, i = y * W * 4; x < W; x++, i += 4) if (px[i] + px[i + 1] + px[i + 2] < 715) { if (Math.abs(x - gx) <= 1) across = 1; const q = x < gx ? 0 : 1; rows[q][y] = 1; if (!rim) { const X = v[0] + x / k; if (X < x0[q]) x0[q] = X; if (X > x1[q]) x1[q] = X; } }
+          if (across) { if (!rim) return null; rows[0][y] = rows[1][y] = 0; } }
+        for (const q of [0, 1]) {
+          const bands = [], mine = items.filter(i => (i.x + i.w / 2 > g ? 1 : 0) === q);
+          for (let y = 0; y < H; y++) if (rows[q][y]) { let e = y; while (e + 1 < H && (rows[q][e + 1] || rows[q][e + 2])) e++; const b = {y1: v[3] - y / k, y0: v[3] - (e + 1) / k, t: "", head: false}; b.items = mine.filter(i => i.y + i.fs * 0.3 >= b.y0 && i.y + i.fs * 0.3 <= b.y1).sort((a, w) => Math.abs(a.y - w.y) > 2 ? w.y - a.y : a.x - w.x); b.t = b.items.map(i => i.t).join(" ").replace(/\s+/g, " ").trim(); b.items.forEach(i => sizes.push(i.fs)); b.rim = b.y0 > v[3] - ht * 0.09 || b.y1 < v[1] + ht * 0.09; if (b.rim && b.t) seen(b.y0, b.t, pl.a + p - 1); bands.push(b); y = e; }
+          parts.push({p, q, bands});
+        }
+      }
+      const H = view[3] - view[1], fsMid = sizes.sort((a, b) => a - b)[Math.floor((sizes.length - 1) / 2)] || 10, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+      // (and it stands apart from the text by more than a line's space)
+      const gs = parts.flatMap(g => g.bands.slice(1).map((b, k) => g.bands[k].y0 - b.y1)).sort((a, b) => a - b), gap = gs.length ? gs[Math.floor((gs.length - 1) / 2)] : 6;
+      const apart = (L, k) => { const up = k ? L[k - 1].y0 - L[k].y1 : 1e9, dn = L[k + 1] ? L[k].y0 - L[k + 1].y1 : 1e9; return L[k].y0 > view[1] + H0 / 2 ? dn > gap * 1.6 : up > gap * 1.6; }, H0 = view[3] - view[1];
+      parts.forEach(g => { g.bands = g.bands.filter((b, k, L) => !(b.rim && b.t && apart(L, k) && (num(b.t) || runs(b, pl.a + g.p - 1)))); g.bands.forEach(b => { b.head = b.items.length > 0 && b.t.length < 140 && b.items.every(i => i.fs >= fsMid * 1.12 || i.b) && !/[.,;]$/.test(b.t); }); });
+      const flow = parts.map((g, k) => ({p: k, bands: g.bands})).filter(g => g.bands.length); if (!flow.length) return null;
+      const rest = flow.slice(1), mt = clamp(rest.length ? Math.min(...rest.map(g => view[3] - g.bands[0].y1)) : H * 0.08, H * 0.045, H * 0.125), mb = clamp(rest.length ? Math.min(...rest.map(g => g.bands[g.bands.length - 1].y0 - view[1])) : H * 0.08, H * 0.045, H * 0.1);
+      const plan = pdeFlowPlan(flow, {top: view[3] - mt, bot: view[1] + mb}); if (!plan || !Number.isFinite(x0[0])) return null;
+      // (a column that was never used, in a short part: the same width as the other, across the gap)
+      if (!Number.isFinite(x0[1]) || x1[1] < 0) { x0[1] = two.g + (two.g - x1[0]); x1[1] = x0[1] + x1[0] - x0[0]; }
+      if (x1[0] < 0) { x0[0] = two.g - (x1[1] - two.g); x1[0] = two.g - (x0[1] - two.g); }
+      const out = []; plan.forEach((col, k) => { const to = k % 2; if (!to) out.push([]); col.forEach(sl => { const from = parts[sl.p]; out[out.length - 1].push({p: from.p, y0: sl.y0, y1: sl.y1, dy: sl.dy, dx: x0[to] - x0[from.q], x0: from.q ? two.g : view[0], x1: from.q ? view[2] : two.g}); }); });
+      return pdeFlow(L, bytes, out);
+    } finally { try { d.destroy(); } catch (e) {} }
+  }
   // a reading cut out of the middle of a page: moved up to the top, the next pages' lines following on (pdeFlow). pl: the plan
   // (splitPlan). Anything it can't follow (columns, form boxes, turned pages, a long book) moves up its first page only
   async function splitFlow(L, bytes, pl){
+    const two = pl.top && await colsAt(pl.top.p); if (two) return (await splitFlow2(L, bytes, pl, two)) || bytes;
     await loadPdfJs(); const d = await window.pdfjsLib.getDocument({data: bytes.slice(), ...PDF_OPTS}).promise, pages = [], n = d.numPages;
     try {
       const LONG = 40; let simple = n <= LONG, view = null;
@@ -124785,6 +124899,13 @@ function pdrAsk(pages, q, prev, max){
         if (!cut) continue;
         const pg = await r.doc.getPage(cut.p); if (pg.rotate) continue;
         const [x0, y0, x1, y1] = pg.view, at = Math.max(y0, Math.min(y1, cut.y));
+        const two = await colsAt(cut.p), hide = (ax, ay, bx, by) => { if (bx - ax > 1 && by - ay > 1) covers.push({id: uid(), k: "w", p: cut.p - pl.a + 1, o: [ax, ay], r: 0, w: bx - ax, h: by - ay, bg: "#ffffff"}); };
+        if (two && at < two.top) {
+          // two columns: what's before it is the left column too when it starts in the right one, and what's after it the other way round
+          if (above) { hide(x0, two.top, x1, y1); if (cut.c) { hide(x0, y0, two.g, two.top); hide(two.g, at, x1, two.top); } else hide(x0, at, two.g, two.top); }
+          else if (cut.c) hide(two.g, y0, x1, at); else { hide(x0, y0, two.g, at); hide(two.g, y0, x1, two.top); }
+          continue;
+        }
         covers.push({id: uid(), k: "w", p: cut.p - pl.a + 1, o: above ? [x0, at] : [x0, y0], r: 0, w: x1 - x0, h: above ? y1 - at : at - y0, bg: "#ffffff"});
       }
       const good = covers.filter(c => c.h > 1);
@@ -124898,7 +125019,7 @@ function pdrAsk(pages, q, prev, max){
       : E.signed ? "This PDF has a digital signature. Saving changes will make it show as no longer valid."
       : e && e.ff && !FK.get(e.ff) && !myFonts().some(f => f.id === e.ff) ? "This font is on another device. Until it's added here, a similar font is used."
       : e && e.k === "n" ? (typing ? finish : tap ? "Tap again to type, or drag to move" : "Click again to type, drag to move, arrows to nudge")
-      : e && (e.k === "t" || e.k === "p") && pr ? (pr.keep ? (e.runs ? "Same fonts as the PDF" : "Same font as the PDF") + (pr.part ? `, with a similar font for ${pr.miss && pr.miss.length && pr.miss.length <= 6 ? pr.miss.join(" ") : "the letters"} it doesn't have` : "") : "A similar font: this PDF's font doesn't have every letter here") + (typing && e.runs ? ". Its italics and bold show again when you finish" : "") + (finish ? ". " + finish : "")
+      : e && (e.k === "t" || e.k === "p") && pr ? (pr.keep ? (e.runs ? "Same fonts as the PDF" : "Same font as the PDF") + (pr.part ? `, with a similar font for ${pr.miss && pr.miss.length && pr.miss.length <= 6 ? pr.miss.join(" ") : "the letters"} it doesn't have` : "") : "A similar font: this PDF's font doesn't have every letter here") + (finish ? ". " + finish : "")
       : finish ? finish
       : e && e.k === "i" && e.sig ? "A picture of your signature (not a certified digital signature)"
       : e && e.k === "i" && e.tex ? `An equation: ${T === "Tap" ? "double-tap" : "double-click"} it to change it, drag to move it`
