@@ -784,15 +784,16 @@ function reviewMemoryStore(){
     return its;
   }
   // Laying out styled words on pages (for Word and PowerPoint): fonts, wrapping, tabs, and letters the built-in fonts don't have
-  // (small raised or lowered numbers, Greek and math from the PDF's own symbol font, any other script as a picture of the words)
+  // (small raised or lowered numbers, Greek, Cyrillic and math from the app's own fonts, any other script as a picture of the words)
   const SUBS = {"₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9", "₊": "+", "₋": "-", "₍": "(", "₎": ")", "ₙ": "n", "ₓ": "x"}, SUPS = {"⁰": "0", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁺": "+", "⁻": "-", "⁽": "(", "⁾": ")", "ⁿ": "n", "ⁱ": "i"};
   // a font not in the PDF's fourteen: how much bigger or smaller its stand-in is drawn, so lines come out about as long as they were, and how tall its lines are
   const FONT_FIT = [[/calibri|carlito|candara/i, 0.925, 1.22], [/aptos/i, 0.97, 1.27], [/cambria|caladea/i, 1.04, 1.17], [/georgia|gelasio/i, 1.09, 1.14], [/garamond/i, 0.93, 1.13], [/verdana|dejavu sans/i, 1.13, 1.21], [/tahoma|segoe|open sans/i, 1.02, 1.3], [/book ?antiqua|palatino/i, 1.06, 1.3], [/century ?gothic/i, 1.08, 1.2]];
   const fontFit = n => FONT_FIT.find(([re]) => re.test(n || "")) || [null, 1, 1.15];
   async function layoutKit(L, doc){
-    const fonts = {}, f = async k => fonts[k] || (fonts[k] = await doc.embedFont(L.StandardFonts[k])), has = {}, shots = new Map(); let drawn = 0;
+    const fonts = {}, shots = new Map(); let drawn = 0, kit = false;
+    // (k: a built-in font, or "h", "t" or "s", the app's own for the letters those don't have, which go in the file with the letters used)
+    const f = async k => { if (!fonts[k]) { if (L.StandardFonts[k]) fonts[k] = await doc.embedFont(L.StandardFonts[k]); else { const m = await lib().moreFonts([k]); if (!kit) { doc.registerFontkit(pdeFontkit(m.fontkit)); kit = true; } fonts[k] = await doc.embedFont(m.more[k], {subset: true}); } } return fonts[k]; };
     const fontFor = async r => { const fam = r.serif ? "t" : pdeFamOf(r.font) || "h", bi = r.b && r.i ? "BoldOblique" : r.b ? "Bold" : r.i ? "Oblique" : ""; return f(fam === "t" ? "TimesRoman" + (r.b && r.i ? "BoldItalic" : r.b ? "Bold" : r.i ? "Italic" : "") : (fam === "c" ? "Courier" : "Helvetica") + bi); };
-    const can = async (k, ch) => { const id = k + ch; if (!(id in has)) { const ft = await f(k); try { ft.encodeText(ch); has[id] = true; } catch (e) { has[id] = false; } } return has[id]; };
     // how wide words are drawn: letter by letter (the font's own measure draws some pairs closer together than they end up)
     const ws = new Map(), wideOf = (ft, t, size) => { let m = ws.get(ft); if (!m) ws.set(ft, m = {}); let n = 0; for (const ch of t) n += ch in m ? m[ch] : (m[ch] = ft.widthOfTextAtSize(ch, 1000)); return n * size / 1000; };
     const rgb = hex => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); const v = m ? parseInt(m[1], 16) : 0; return L.rgb((v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255); };
@@ -808,12 +809,14 @@ function reviewMemoryStore(){
       const fit = fontFit(tk.font), nom = tk.sz || base, main = await fontFor(tk), groups = []; const add = (kind, ch, va) => { const g = groups[groups.length - 1]; if (g && g.kind === kind && g.va === va) g.t += ch; else groups.push({kind, t: ch, va}); };
       for (const ch of pdeTidy(tk.t)) {
         if (SUBS[ch]) add("win", SUBS[ch], "sub"); else if (SUPS[ch]) add("win", SUPS[ch], "sup"); else if (!pdeBadChars(ch).length) add("win", ch, tk.va || "");
-        else if (await can("Symbol", ch)) add("Symbol", ch, tk.va || ""); else if (await can("ZapfDingbats", ch)) add("ZapfDingbats", ch, tk.va || ""); else add("shot", ch, tk.va || "");
+        else add(pdeMoreOf(ch, /^times/i.test(main.name) ? "t" : "h") || "shot", ch, tk.va || "");
       }
       const out = [];
       for (const g of groups) {
         const size = nom * fit[1] * (g.va ? 0.65 : 1), p = {t: g.t, size, nom, tall: nom * fit[2], color: rgb(tk.col), rise: g.va === "sup" ? nom * 0.33 : g.va === "sub" ? -nom * 0.12 : 0, u: tk.u, st: tk.st, hl: tk.hl};
-        if (g.kind === "shot") { const s = await shot(g.t, tk, size); p.img = s; p.w = s.w; p.rtl = /[\u0590-\u08ff]/.test(g.t); } else { p.font = g.kind === "win" ? main : await f(g.kind); p.w = wideOf(p.font, g.t, size); }
+        // (the app's own font couldn't be loaded, as when offline: a picture of those words, like any other script)
+        if (/^[hts]$/.test(g.kind)) { try { await f(g.kind); } catch (e) { g.kind = "shot"; } }
+        if (g.kind === "shot") { const s = await shot(g.t, tk, size); p.img = s; p.w = s.w; p.rtl = /[\u0590-\u08ff]/.test(g.t); } else { p.font = g.kind === "win" ? main : await f(g.kind); if (g.kind !== "win") { p.thick = !!tk.b; p.lean = !!tk.i; } p.w = wideOf(p.font, g.t, size); }
         out.push(p);
       }
       return out;
@@ -862,7 +865,12 @@ function reviewMemoryStore(){
         if (t.hl) page.drawRectangle({x, y: y - t.nom * 0.24, width: w, height: t.nom * 1.12, color: rgb(t.hl)});
         if (t.img) page.drawImage(t.img.img, {x: x - 0.25, y: y + (t.rise || 0) - t.img.up, width: t.img.iw, height: t.img.ih});
         else if (t.tab) { if (t.dots) { const fd = fonts.Helvetica || t.font, n = fd ? Math.floor((w - 4) / 3.2) : 0; if (n > 0) for (let k = 0; k < n; k++) page.drawCircle({x: x + w - 4 - k * 3.2, y: y + 0.6, size: 0.45, color: t.color}); } else if (t.rule || t.u) page.drawLine({start: {x, y: y - 1.4}, end: {x: x + w, y: y - 1.4}, thickness: 0.6, color: t.color}); }
-        else if (t.t.trim()) page.drawText(t.t, {x, y: y + (t.rise || 0), size: t.size, font: t.font, color: t.color});
+        else if (t.t.trim()) {
+          // (the app's own fonts come in one weight, upright: bold is drawn a little thicker, italics lean)
+          if (t.thick) page.pushOperators(L.pushGraphicsState(), L.setTextRenderingMode(2), L.setLineWidth(t.size * 0.035), L.setStrokingColor(t.color));
+          page.drawText(t.t, Object.assign({x, y: y + (t.rise || 0), size: t.size, font: t.font, color: t.color}, t.lean ? {ySkew: L.degrees(12)} : {}));
+          if (t.thick) page.pushOperators(L.popGraphicsState());
+        }
         if (!t.tab && t.u) page.drawLine({start: {x, y: y - t.size * 0.12}, end: {x: x + w, y: y - t.size * 0.12}, thickness: Math.max(0.4, t.size * 0.05), color: t.color});
         if (t.st) page.drawLine({start: {x, y: y + t.size * 0.28}, end: {x: x + w, y: y + t.size * 0.28}, thickness: Math.max(0.4, t.size * 0.05), color: t.color});
         x += w;
@@ -1222,7 +1230,7 @@ function reviewMemoryStore(){
   // same as the editor's own Save. If any of it isn't on this device the file is left as it is: the new version would lose them,
   // and the waiting edits are taken off the file with it
   async function bakeAll(bytes, edits, opts){
-    const need = edits.some(e => e && (e.ff || ((e.k === "i" || e.k === "x") && e.img)));
+    const need = edits.some(e => e && (e.ff || ((e.k === "i" || e.k === "x") && e.img))) || pdeNeeds(edits).size;
     const extra = need && lib().bakeOpts ? await lib().bakeOpts(edits) : {};
     const r = await pdeBake(await lib().loadLib(), bytes, edits, Object.assign({}, extra, opts));
     const rp = r && r.report || {};

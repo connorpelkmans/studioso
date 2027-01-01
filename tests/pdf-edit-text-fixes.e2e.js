@@ -178,9 +178,9 @@ const SYL = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     /* Replace All with a letter the fonts don't have: nothing turns into ?, and the count says what was skipped and why */
     await page.fill("#pdeFindQ", "Hall B"); await page.waitForTimeout(700);
     const nB = Number(((await page.textContent("#pdeFindN")).match(/^(\d+) match/) || [])[1]);
-    await page.fill("#pdeFindR", "Hall Ω"); await page.click('[data-act="pde-find-all"]'); await page.waitForTimeout(1200);
-    ok(nB === 3 && new RegExp(`skipped ${nB}: Ω isn't in this PDF's fonts`).test(lastToast()), "Replace All says which matches it skipped and why: " + lastToast());
-    ok(!(await edits()).some(e => /Ω/.test(e.t || "")), "and no edit gets the letter (the paragraph already changed included)");
+    await page.fill("#pdeFindR", "Hall 漢"); await page.click('[data-act="pde-find-all"]'); await page.waitForTimeout(1200);
+    ok(nB === 3 && new RegExp(`skipped ${nB}: 漢 isn't in this PDF's fonts`).test(lastToast()), "Replace All says which matches it skipped and why: " + lastToast());
+    ok(!(await edits()).some(e => /漢/.test(e.t || "")), "and no edit gets the letter (the paragraph already changed included)");
     await page.fill("#pdeFindR", "Hall C"); await page.click('[data-act="pde-find-all"]'); await page.waitForTimeout(1200);
     ok(/^Replaced 3 matches/.test(lastToast()), "with letters the fonts have, every match is replaced: " + lastToast());
     await page.focus("#pdeFindQ"); await page.keyboard.press("Escape"); await page.waitForTimeout(200); s = await S();
@@ -189,10 +189,12 @@ const SYL = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     ok(s.tool === "text" && s.on && s.open, "and Escape again closes Find");
 
     /* Letters a font doesn't have, named plainly */
-    await clickWord("Thursday"); await selectInEditor("Tuesday"); await page.keyboard.type("Δευτέρα 😀 月曜日です"); await page.waitForTimeout(250);
-    ok(/^Greek, Japanese and 1 emoji aren't in this PDF's fonts\. .*Noto Sans.* Emoji can't be drawn/.test(await msg()), "the bar names what can't be saved (scripts, emoji): " + await msg());
+    await clickWord("Thursday"); await selectInEditor("Tuesday"); await page.keyboard.type("Δευτέρα Ω"); await page.waitForTimeout(250);
+    ok(!/this PDF's fonts/.test(await msg()), "Greek can be typed without adding a font: " + await msg());
+    await page.keyboard.type(" שני 😀 月曜日です"); await page.waitForTimeout(250);
+    ok(/^Hebrew, Japanese and 1 emoji aren't in this PDF's fonts\. .*Noto Sans.* Emoji can't be drawn/.test(await msg()), "the bar names what can't be saved (scripts, emoji): " + await msg());
     await page.keyboard.press("Escape"); await page.waitForTimeout(250);
-    ok((await S()).k === "t" && /Greek/.test(lastToast()), "Escape won't save letters that can't be drawn; it says why and keeps the line open");
+    ok((await S()).k === "t" && /Hebrew/.test(lastToast()), "Escape won't save letters that can't be drawn; it says why and keeps the line open");
     await page.keyboard.press("Control+a"); await page.keyboard.type("Tuesday and Thursday, 2:00 to 4:00 pm"); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
 
     /* Text past the page's right edge: the page doesn't scroll sideways, and the bar says so */

@@ -274,7 +274,7 @@
 .scr-rw:not(.scr-wh) .scr-acts .scr-go{min-width:0;flex:1.4}
 .btn.scr-ward{flex:1;min-height:48px;font-size:1.05rem;font-weight:700}
 /* the credits pills: the number and the word stand on one line, centred beside the coin (tests/credit-pill-level.e2e.js) */
-:is(.scr-live,.scr-pill) > :is(b,span):not(_){position:relative;top:0;line-height:20px}
+:is(.scr-live,.scr-pill) > b:not(_),:is(.scr-live,.scr-pill) > span:not(_){position:relative;top:0;line-height:20px}
 .scr-live > .scr-live-n:not(_){top:.08em}   /* (smaller than the rest: lowered to the same line) */
 /* Exam readiness on a reward screen: before → after, the new part of the bar filling in green with one soft shine */
 .scr-ready{display:grid;gap:10px;text-align:start;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,#1F9D6B 8%,var(--surface));border:1px solid color-mix(in srgb,#1F9D6B 30%,var(--line))}

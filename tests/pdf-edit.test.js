@@ -5,7 +5,7 @@ const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
 const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind");
-const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace");
+const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace, pdeTextOf, pdeFontkit, pdeNeeds, pdeCantDraw, PDE_LETTERS, PDE_SIGNS, pdeKit");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens, pdtReadDocx");
 const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
@@ -438,6 +438,54 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     wp.drawText("1. What gas is released?", {x: 72, y: 700, size: 12, font: wf}); [676, 652].forEach(y => wp.drawLine({start: {x: 72, y}, end: {x: 500, y}, thickness: 0.8}));
     const wb = await wd.save(), wi = (await textOf(wb)).map(i => ({str: i.s, o: [i.x, i.y], w: i.w, fs: i.fs, r: 0})), wl = await L.PDFDocument.load(wb), names2 = ES.pdeDetectFields(E.pdePage(L, wl, 1).content, wi).map(f => f.name);
     ok(names2.length === 2 && /gas is released/.test(names2[0]) && names2[1] === names2[0] + ", line 2", "Make Fillable names a second line after its question, not “Field 2”: " + names2.join(" / "));
+  }
+  /* Letters and signs the built-in fonts don't have, lists with several choices, locked copies, and files saved before edits were marked */
+  {
+    const fs = require("fs"), fk = require("../vendor/pdflib/fontkit.umd.min.js"), ttf = n => new Uint8Array(fs.readFileSync(path.join(__dirname, "..", "vendor", "pdffonts", `sb-${n}.ttf`)));
+    const more = {h: ttf("sans"), t: ttf("serif"), s: ttf("symbols")}, opts = x => Object.assign({fontkit: fk, more, fonts: {}, images: {}, annots: []}, x), N = L.PDFName.of;
+    const hex = s => { const out = new Set(); s.split(",").forEach(r => { const [a, b] = r.split("-").map(h => parseInt(h, 16)); for (let c = a; c <= (b || a); c++) out.add(c); }); return out; };
+    const same = (a, set) => { const b = a.filter(c => c > 255 && c !== 0xFFFF); return b.length === set.size && b.every(c => set.has(c)); };
+    ok(same(fk.create(more.h).characterSet, hex(ES.PDE_LETTERS)) && same(fk.create(more.t).characterSet, hex(ES.PDE_LETTERS)) && same(fk.create(more.s).characterSet, hex(ES.PDE_SIGNS)), "the lists of letters match the fonts in vendor/pdffonts");
+    ok(!ES.pdeCantDraw("\u0141ukasz \u0394 \u2264 \u2713 \u042E\u043B\u0438\u044F Nguy\u1EC5n").length && ES.pdeCantDraw("a\u6F22\u{1F600}\u0645").length === 3, "Polish, Vietnamese, Greek, Cyrillic and math can be drawn; Chinese, Arabic and emoji still can't");
+    ok([...ES.pdeNeeds([{k: "n", f: "h", t: "caf\u00E9 \u2019"}])].length === 0 && [...ES.pdeNeeds([{k: "t", f: "t", t: "\u0394 \u2713"}])].sort().join() === "s,t", "the extra fonts are only asked for when they're needed");
+    // every letter of a cut-down font still has its shape (after one with an odd number of bytes, every other one was lost)
+    const shapes = async bytes => { const d = await L.PDFDocument.load(bytes), out = {}; for (const [, o] of d.context.enumerateIndirectObjects()) { const ff = o instanceof L.PDFDict && o.lookup(N("FontFile2")); if (!ff) continue; const f = fk.create(Buffer.from(L.decodePDFRawStream(ff).decode())); let bare = 0; for (let g = 1; g < f.numGlyphs; g++) if (!f.getGlyph(g).path.commands.length) bare++; out[o.lookup(N("FontName")).decodeText()] = [f.numGlyphs - 1, bare]; } return out; };
+    const d = await L.PDFDocument.create(); d.addPage([612, 792]).drawText("Page one", {x: 72, y: 740, size: 12}); const plain = await d.save(), said = "\u0141ukasz \u017B\u00F3\u0142\u0107, \u042E\u043B\u0438\u044F: \u0394 \u2264 5 \u2713 \u03B1\u03B2\u03B3\u03B4\u03B5";
+    const box = (x, y) => Object.assign({k: "n", p: 1, o: [72, y], r: 0, fs: 14, f: "h", b: 0, i: 0, c: "#000000", t: said}, x);
+    const r = await E.pdeBake(L, plain, [box({}, 600), box({f: "t", b: 1}, 560), box({f: "t", i: 1}, 520)], opts()), txt = (await textOf(r.bytes)).map(i => i.s).join(""), sh = await shapes(r.bytes);
+    ok(r.report.qmarks === 0 && txt.replace(/ /g, "").split(said.replace(/ /g, "")).length === 4, "names and signs in a text box are written as they were typed, in bold and italics too: " + txt);
+    ok(Object.keys(sh).length === 3 && Object.values(sh).every(v => v[1] === 0 && v[0] > 1), "and each letter keeps its shape in the file: " + JSON.stringify(sh));
+    ok((await E.pdeBake(L, plain, [box({}, 600)])).report.qmarks > 5, "without those fonts a letter that can't be drawn is counted, as before");
+    const own = await E.pdeBake(L, plain, [{k: "n", p: 1, o: [72, 600], r: 0, fs: 14, f: "h", t: "Plain words"}], opts()); ok(!Object.keys(await shapes(own.bytes)).length, "a PDF that doesn't need them doesn't get them");
+    const hw = await E.pdeBake(L, plain, [{k: "h", p: 1, text: "\u0141ukasz", pos: "tr", num: "none", fs: 10}, {k: "m", p: 1, text: "\u0427\u0415\u0420\u041D\u041E\u0412\u0418\u041A", fs: 60}, {k: "k", p: 1, o: [300, 300], w: 120, h: 40, r: 0, t: "\u0413\u041E\u0422\u041E\u0412\u041E", c: "#c0262d"}], opts()), hT = (await textOf(hw.bytes)).map(i => i.s).join("|");
+    ok(/\u0141\|?ukasz/.test(hT) && /\u0427\u0415\u0420\u041D\u041E\u0412\u0418\u041A/.test(hT) && hw.report.qmarks === 0, "headers and watermarks have them too: " + hT);
+    // recognized text
+    const od = await L.PDFDocument.create(); od.addPage([612, 792]); od.registerFontkit(ES.pdeFontkit(fk)); const hv = await od.embedFont("Helvetica"), K = ES.pdeKit(L, {h: await od.embedFont(more.h, {subset: true})}, () => {});
+    await E.pdeOcrLayer(L, od, 1, [{t: "Zażółć gęślą jaźń", o: [72, 700], r: 0, w: 200, h: 14}], hv, K); ok((await textOf(await od.save())).map(i => i.s).join("").replace(/ /g, "") === "Zażółćgęśląjaźń", "recognized text in another language can be searched");
+
+    // a form: an answer with signs in it, a list with two choices, and a locked copy
+    const fd = await L.PDFDocument.create(), fp = fd.addPage([612, 792]), fm = fd.getForm(), ans = fm.createTextField("ans"), ls = fm.createOptionList("pick"); ans.addToPage(fp, {x: 72, y: 600, width: 300, height: 20});
+    ls.setOptions(["Cells", "Energy", "Genes", "Plants"]); ls.enableMultiselect(); ls.addToPage(fp, {x: 72, y: 450, width: 120, height: 80});
+    ls.acroField.dict.set(N("Opt"), fd.context.obj(["c", "e", "g", "p"].map((c, i) => [L.PDFString.of(c), L.PDFString.of(["Cells", "Energy", "Genes", "Plants"][i])])));
+    ls.acroField.setDefaultAppearance("/Helv 0 Tf 0 g"); ls.acroField.getWidgets().forEach(w => w.dict.delete(N("DA"))); const form = await fd.save({updateFieldAppearances: false});
+    const fe = [{k: "f", name: "ans", v: "x \u2248 5, \u0141\u00F3d\u017A \u2713"}, {k: "f", name: "pick", v: "e", vs: ["e", "p"]}], f1 = await E.pdeBake(L, form, fe, opts()), g = (await L.PDFDocument.load(f1.bytes)).getForm();
+    const V = g.getField("pick").acroField.dict.lookup(N("V")); ok(V instanceof L.PDFArray && V.asArray().map(v => v.decodeText()).join() === "e,p" && f1.report.fields === 2, "a list keeps every choice picked, by its value in the file");
+    ok(g.getTextField("ans").getText() === fe[0].v && !f1.report.needApp && !g.acroForm.dict.get(N("NeedAppearances")), "an answer with \u2248 and \u0141 in it is drawn in the file itself");
+    const f2 = await E.pdeBake(L, form, fe, opts({flatten: true})), f2T = (await textOf(f2.bytes)), lk = await L.PDFDocument.load(f2.bytes), gone = [];
+    lk.getPages().forEach(pg => { const an = pg.node.Annots(); if (an) an.asArray().forEach(v => { if (v instanceof L.PDFRef && !lk.context.lookup(v)) gone.push(v.toString()); }); });
+    ok(f2T.some(i => i.s.replace(/ /g, "") === fe[0].v.replace(/ /g, "")) && f2T.filter(i => /Energy|Plants/.test(i.s)).every(i => Math.round(i.fs) === 11), "a locked copy shows the same answer, and a list at a normal size");
+    ok(!gone.length, "a locked copy doesn't point to fields that are no longer in it" + gone.join());
+
+    // saved before edits were marked (the same file without the marks)
+    const unmark = async b => { const x = await L.PDFDocument.load(b, {updateMetadata: false}); for (const [ref, o] of x.context.enumerateIndirectObjects()) { if (!(o instanceof L.PDFRawStream) || o.dict.get(N("Subtype")) || o.dict.get(N("Type")) || o.dict.get(N("Length1"))) continue; let t; try { t = dec(L.decodePDFRawStream(o).decode()); } catch (e) { continue; } if (/SBEdit BMC/.test(t)) x.context.assign(ref, x.context.flateStream(enc(t.replace(/\/SBEdit BMC\n/g, "").replace(/\nEMC(?=\n|$)/g, "")))); } return x.save({useObjectStreams: false}); };
+    const two = await L.PDFDocument.create(), tf = await two.embedFont("Helvetica"), tp = two.addPage([612, 792]); tp.drawText("A Title Across", {x: 200, y: 740, size: 18, font: tf});
+    for (const x of [60, 330]) for (let i = 0; i < 9; i++) tp.drawText(`${x === 60 ? "left" : "right"} line ${i}`, {x, y: 700 - i * 16, size: 12, font: tf}); tp.drawText("Page 1", {x: 290, y: 40, size: 10, font: tf}); const tb = await two.save();
+    const was = (x, y, w, t, size) => ({k: "t", p: 1, o: [x, y], r: 0, w, y0: -2.6, y1: 10.8, fs: size || 12, f: "h", b: 0, i: 0, c: "#000000", bg: "#ffffff", keep: false, t}), wL = tf.widthOfTextAtSize("right line 0", 12);
+    const read = async (b, mark) => { const doc = await pdfjs.getDocument({data: b.slice(), disableFontFace: true, isEvalSupported: false, verbosity: 0}).promise, pg = await doc.getPage(1); return (mark === false ? await pg.getTextContent() : await ES.pdeTextOf(pg, doc)).items.map(i => i.str).filter(t => t.trim()).join("|"); };
+    const old = async es => unmark((await E.pdeBake(L, tb, es, opts())).bytes), o1 = await old([was(330, 620, wL, "RIGHT 5"), was(60, 700, wL, "LEFT 0"), was(60, 572, wL, "LEFT 8")]), got = await read(o1);
+    ok(/Page 1\|RIGHT 5\|LEFT 0\|LEFT 8$/.test(await read(o1, false)) && /^A Title Across\|LEFT 0\|left line 1\|.*left line 7\|LEFT 8\|right line 0\|.*right line 4\|RIGHT 5\|right line 6\|.*Page 1$/.test(got), "lines edited in a file saved before this are read where they are: " + got);
+    ok(/^A New Title\|left line 0/.test(await read(await old([was(200, 740, 130, "A New Title", 18)]))), "an edited title too");
+    ok(/Page 1\|my own note$/.test(await read(await old([{k: "n", p: 1, o: [420, 200], r: 0, fs: 12, f: "h", t: "my own note"}]))) && await read(tb) === await read(tb, false), "a note put in an empty part of the page, and pages nobody edited, are left as they are");
   }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error("FAIL:", e && e.stack || e); process.exit(1); });

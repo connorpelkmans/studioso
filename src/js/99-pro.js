@@ -4129,7 +4129,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const my = R;
     try {
       const page = await R.doc.getPage(n); if (R !== my) return;
-      const vp = page.getViewport({scale: 1}), tc = await pdeTextOf(page); if (R !== my) return;
+      const vp = page.getViewport({scale: 1}), tc = await pdeTextOf(page, my.doc); if (R !== my) return;
       const items = [];
       for (const it of tc.items) {
         if (!it.transform) continue;
@@ -4643,7 +4643,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     try {
       if (blankOf(n)) t = "";
       else if (R.doc.office) { const d = new DOMParser().parseFromString(String(R.doc.office.pages[n - 1].html).replace(/<\/(p|div|td|th|li|h\d)>/gi, "$& "), "text/html"); d.querySelectorAll("style,script,svg").forEach(x => x.remove()); t = d.body.textContent || ""; }
-      else { const tc = await pdeTextOf(await R.doc.getPage(n)); t = tc.items.map(i => (i.str || "") + (i.hasEOL ? "\n" : "")).join(" "); }
+      else { const tc = await pdeTextOf(await R.doc.getPage(n), R.doc); t = tc.items.map(i => (i.str || "") + (i.hasEOL ? "\n" : "")).join(" "); }
     } catch (e) {}
     t = t.replace(/\s+/g, " ").trim();
     if (R === my) R.txt[n] = t;

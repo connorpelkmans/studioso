@@ -426,6 +426,8 @@ function normPdfEdits(list, max, maxF){
       if (typeof e.name !== "string" || !e.name || e.name.length > 300) continue;
       const key = x.a + "|" + e.name; if (seenField.has(key)) continue; seenField.add(key);
       x.name = e.name; x.v = typeof e.v === "boolean" ? e.v : String(e.v == null ? "" : e.v).slice(0, 4000);
+      // (a list that allows several choices: all of them, with the first one as v)
+      if (Array.isArray(e.vs)) { x.vs = e.vs.filter(v => typeof v === "string").slice(0, 200).map(v => v.slice(0, 300)); x.v = x.vs[0] || ""; }
       const fz = fin(e.fsz, 0, 200); if (fz) x.fsz = fz;
       seen.add(e.id); out.push(x); continue;
     }
