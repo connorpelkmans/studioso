@@ -401,20 +401,24 @@ function normFile(f){
   if (f.cloud != null && (typeof f.cloud !== "object" || !["google", "microsoft"].includes(f.cloud.p) || !f.cloud.id)) delete f.cloud;
   if (f.kind === "cloud" && !f.cloud) f.kind = "link";
   if (f.ink != null) { const k = normInk(f.ink, 4000); if (k) f.ink = k; else delete f.ink; }
-  if (f.pe != null) { const k = normPdfEdits(f.pe, 200); if (k) f.pe = k; else delete f.pe; }
+  if (f.pe != null) { const k = normPdfEdits(f.pe, 200, 1000); if (k) f.pe = k; else delete f.pe; }
   return f;
 }
 // Text edits on a PDF that aren't saved into the file yet (module 99-pdf-edit): page units, kept per version (a)
-function normPdfEdits(list, max){
+// max: how many things put on the pages are kept; maxF: how many form answers and new fields (counted on their own, so a long form
+// never pushes out what was drawn, or the other way round)
+function normPdfEdits(list, max, maxF){
   if (!Array.isArray(list)) return undefined;
   const fin = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v * 1000) / 1000)) : null; };
   const hex = v => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
   const pt = o => Array.isArray(o) && o.length === 2 ? [fin(o[0], -1e5, 1e5), fin(o[1], -1e5, 1e5)] : null;
   const ok2 = o => !!o && o[0] != null && o[1] != null;
   const seen = new Set(), seenField = new Set(), out = [];
+  let nD = 0, nF = 0, seenN = 0; const isF = k => k === "f" || k === "q";
   for (const e of list) {
-    if (out.length >= max) break;
-    if (!e || typeof e !== "object" || typeof e.id !== "string" || !/^[\w-]{1,40}$/.test(e.id) || seen.has(e.id) || !["t", "n", "w", "p", "s", "i", "f", "h", "x", "k", "l", "q", "m", "o"].includes(e.k)) continue;
+    for (; seenN < out.length; seenN++) if (isF(out[seenN].k)) nF++; else nD++;
+    if (!e || typeof e !== "object" || (isF(e.k) ? nF >= (maxF || max) : nD >= max)) continue;
+    if (typeof e.id !== "string" || !/^[\w-]{1,40}$/.test(e.id) || seen.has(e.id) || !["t", "n", "w", "p", "s", "i", "f", "h", "x", "k", "l", "q", "m", "o"].includes(e.k)) continue;
     const p = fin(e.p, 1, 99999); if (!p) continue;
     const x = {id: e.id, a: String(e.a == null ? "" : e.a).slice(0, 120), p: Math.round(p), k: e.k, at: Number(e.at) > 0 ? Math.round(Number(e.at)) : 0};
     // a form field's answer: its name and value
@@ -422,6 +426,8 @@ function normPdfEdits(list, max){
       if (typeof e.name !== "string" || !e.name || e.name.length > 300) continue;
       const key = x.a + "|" + e.name; if (seenField.has(key)) continue; seenField.add(key);
       x.name = e.name; x.v = typeof e.v === "boolean" ? e.v : String(e.v == null ? "" : e.v).slice(0, 4000);
+      // (a list that allows several choices: all of them, with the first one as v)
+      if (Array.isArray(e.vs)) { x.vs = e.vs.filter(v => typeof v === "string").slice(0, 200).map(v => v.slice(0, 300)); x.v = x.vs[0] || ""; }
       const fz = fin(e.fsz, 0, 200); if (fz) x.fsz = fz;
       seen.add(e.id); out.push(x); continue;
     }
