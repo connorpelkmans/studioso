@@ -20,10 +20,15 @@ async function sheet(){
   p.drawText("1. Where does it take place?", {x: 72, y: 650, size: 12, font: f}); p.drawText("2. What is released?", {x: 72, y: 590, size: 12, font: f});
   for (const y of [628, 610, 568, 550]) p.drawLine({start: {x: 72, y}, end: {x: 540, y}, thickness: 1}); return d.save();
 }
+// a scan: one picture of a page, on each of two pages
+async function scanned(){
+  const d = await L.PDFDocument.create(), im = await d.embedPng(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64"));
+  for (let p = 0; p < 2; p++) d.addPage([612, 792]).drawImage(im, {x: 0, y: 0, width: 612, height: 792}); return d.save();
+}
 const gap = s => s.replace(/\s+/g, " ").trim();
 (async () => {
-  const es = await essay(), ws = await sheet();
-  await run([["two", "Second.pdf", es], ["ws", "Worksheet.pdf", ws]], async K => {
+  const es = await essay(), ws = await sheet(), sc = await scanned();
+  await run([["two", "Second.pdf", es], ["ws", "Worksheet.pdf", ws], ["sc", "Scanned.pdf", sc]], async K => {
     const {page, phone, ok} = K, press = s => phone ? page.locator(s).first().tap() : page.locator(s).first().click();
     const pe = id => page.evaluate(id => state.files[id].pe || [], id);
     const edit = async id => { await K.open(id); await K.ready(); await press("#pdeBtn"); await page.waitForSelector(".pde-tools"); await page.waitForFunction(() => window.__sbProStudy.pde().on && window.PDFLib); };
@@ -56,6 +61,23 @@ const gap = s => s.replace(/\s+/g, " ").trim();
     /* Redact: Ctrl+Z takes back the last thing marked */
     await press('.pde-ph [data-act="pde-panel-close"]'); await ptool("redact"); await page.waitForSelector("#pdeRdQ"); const marked = () => page.evaluate(() => document.querySelectorAll("#pdeRdList li").length), look = async q => { await page.fill("#pdeRdQ", q); await press('[data-act="pde-rd-find"]'); await page.waitForFunction(() => /found/.test((document.querySelector("#pdeRdSay") || {}).textContent || "")); return marked(); };
     const m1 = await look("What happens on page 2"), m2 = await look("Chapter"); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("Control+z"); const m3 = await marked(); await page.keyboard.press("Control+z"); ok(m1 > 0 && m2 > m1 && m3 === m1 && (await marked()) === 0, `Ctrl+Z takes back what was just marked, then what was before it: ${[m1, m2, m3]}`);
+
+    // one that's found on a far page: picking it in the list brings it on screen
+    await look("Chapter 6"); await press('[data-act="pdr-go"][data-id="-1"]'); await page.evaluate(() => { document.querySelector("#pdrPages").scrollTo({top: 0, behavior: "instant"}); }); await page.waitForTimeout(400); await press('#pdeRdList [data-act="pde-rd-show"]');
+    await page.waitForFunction(() => { const el = document.querySelector('.pdr-page[data-p="6"] .pde-rd'), b = document.querySelector("#pdrPages").getBoundingClientRect(); if (!el) return false; const r = el.getBoundingClientRect(); return r.top > b.top && r.bottom < b.bottom; }, null, {timeout: 6000}); ok(true, "picking something found on a far page brings it on screen");
+    await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("Control+z");
+
+    /* Convert, from a PDF that's open: it's that one */
+    await K.open("ws"); await K.ready(); await press('[data-act="pde-dlmenu"]'); await press('.pdr-dlmenu [data-act="pde-ptools"]'); await press('.pde-ptl[data-id="convert"]'); await page.waitForSelector('#pdtConv [data-pdt="go"]'); ok(/^Worksheet\.pdf$/.test((await page.textContent("#pdtConv .pdt-file")).trim()), "Convert starts with the PDF that's open");
+    await page.waitForFunction(() => { const b = document.querySelector('#pdtConv [data-pdt="go"]').getBoundingClientRect(); return b.top > 0 && b.bottom <= innerHeight; }, null, {timeout: 4000}); ok(true, "and its button is on screen (once the sheet has slid in)"); await K.shot("convert"); await press('#pdtConv [data-pdt="close"]');
+
+    /* A comment on a highlight: its marker can be seen and opens it */
+    const h = {id: "cm1", a: await page.evaluate(() => window.__sbProStudy.reader().rev), p: 1, t: "Where does it take place?", c: "yellow", r: [[0.14, 0.165, 0.25, 0.02]], cm: "Ask about this", at: 1};
+    await page.evaluate(h => { state.files.ws = Object.assign({}, state.files.ws, {hl: [h], updated: Date.now()}); }, h); await K.open("ws"); await K.ready(); await page.waitForSelector(".pdr-cm svg");
+    ok(await page.evaluate(() => { const b = document.querySelector(".pdr-cm"), r = b.getBoundingClientRect(); return r.width >= 15 && !b.closest("i"); }), "a comment's marker is a note, not faded with its highlight"); await page.locator(".pdr-cm").scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await press(".pdr-cm"); await page.waitForSelector(".pdr-pop textarea, .pdr-pop [contenteditable]"); ok(/Ask about this/.test(await page.evaluate(() => { const x = document.querySelector(".pdr-pop textarea, .pdr-pop [contenteditable]"); return x.value || x.textContent; })), "and opens it"); await K.shot("comment-marker"); await page.keyboard.press("Escape");
+
+    /* A scan: Edit says so at once, and reads every page of it */
+    await K.open("sc"); await page.waitForSelector(".pdr-page canvas"); await press("#pdeBtn"); await page.waitForFunction(() => /This page is a scan/.test((document.querySelector("#pdeMsg") || {}).textContent || "")); await press('.pde-chips [data-act="pde-tool"][data-id="ocr"]'); await page.waitForSelector('[name="pdeOcrWhich"]'); ok(await page.isChecked('[name="pdeOcrWhich"][value="none"]'), "a scan says it's one as soon as Edit opens, and Recognize Text starts with all its pages");
 
     /* A flat worksheet: seen whole on a phone, made fillable without covering its questions */
     await K.open("ws"); await K.ready(); await page.waitForTimeout(300);

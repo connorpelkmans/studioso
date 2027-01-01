@@ -72,7 +72,7 @@ function pdwDraw(ol, O, VT, W, H, fm){
     else if (fn === O.setTextMatrix) { tm = Array.from(a.length === 6 ? a : a[0]); x = y = lx = ly = 0; }
     else if (fn === O.moveText || fn === O.setLeadingMoveText) { if (fn === O.setLeadingMoveText) s = Object.assign({}, s, {ld: -a[1]}); x = lx += a[0]; y = ly += a[1]; } else if (fn === O.nextLine) { x = lx; y = ly += -s.ld; }
     else if (fn === O.showText) {
-      let n = 0, ink = false; const gl = []; for (const g of a[0] || []) { if (typeof g === "number") n -= g * s.fs / 1000; else if (g) { const w = g.width * s.fm * s.fs; if (!g.isSpace && String(g.unicode || "x").trim()) { ink = true; gl.push(n, n + w, g.unicode || ""); } n += w + s.ch + (g.isSpace ? s.wd : 0); } }
+      let n = 0, ink = false; const gl = []; for (const g of a[0] || []) { if (typeof g === "number") n -= g * s.fs / 1000; else if (g) { const w = g.width * s.fm * s.fs; if (String(g.unicode || (g.isSpace ? "" : "x")).trim()) { ink = true; gl.push(n, n + w, g.unicode || ""); } n += w + s.ch + (g.isSpace ? s.wd : 0); } }
       const m = pdwMul(s.m, tm), p = at(x, y + s.rise, m), q = at(x + n * s.hs, y + s.rise, m); x += n * s.hs; if (!ink) return;
       const how = s.mode & 3, c = s.mode === 3 || s.mode === 7 ? "" : how === 1 ? s.line : pdwMix(s.fill, s.fa);
       if (Math.abs(p[1] - q[1]) < 2 && q[0] > p[0]) { const k = (q[0] - p[0]) / (n * s.hs || 1) * s.hs; for (let i = 0; i < gl.length; i += 3) { gl[i] = p[0] + gl[i] * k; gl[i + 1] = p[0] + gl[i + 1] * k; } out.inks.push({x0: p[0], x1: q[0], y: p[1], c, hide: c === "", gl}); }

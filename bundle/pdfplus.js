@@ -180,7 +180,7 @@ function pdwDraw(ol, O, VT, W, H, fm){
     else if (fn === O.setTextMatrix) { tm = Array.from(a.length === 6 ? a : a[0]); x = y = lx = ly = 0; }
     else if (fn === O.moveText || fn === O.setLeadingMoveText) { if (fn === O.setLeadingMoveText) s = Object.assign({}, s, {ld: -a[1]}); x = lx += a[0]; y = ly += a[1]; } else if (fn === O.nextLine) { x = lx; y = ly += -s.ld; }
     else if (fn === O.showText) {
-      let n = 0, ink = false; const gl = []; for (const g of a[0] || []) { if (typeof g === "number") n -= g * s.fs / 1000; else if (g) { const w = g.width * s.fm * s.fs; if (!g.isSpace && String(g.unicode || "x").trim()) { ink = true; gl.push(n, n + w, g.unicode || ""); } n += w + s.ch + (g.isSpace ? s.wd : 0); } }
+      let n = 0, ink = false; const gl = []; for (const g of a[0] || []) { if (typeof g === "number") n -= g * s.fs / 1000; else if (g) { const w = g.width * s.fm * s.fs; if (String(g.unicode || (g.isSpace ? "" : "x")).trim()) { ink = true; gl.push(n, n + w, g.unicode || ""); } n += w + s.ch + (g.isSpace ? s.wd : 0); } }
       const m = pdwMul(s.m, tm), p = at(x, y + s.rise, m), q = at(x + n * s.hs, y + s.rise, m); x += n * s.hs; if (!ink) return;
       const how = s.mode & 3, c = s.mode === 3 || s.mode === 7 ? "" : how === 1 ? s.line : pdwMix(s.fill, s.fa);
       if (Math.abs(p[1] - q[1]) < 2 && q[0] > p[0]) { const k = (q[0] - p[0]) / (n * s.hs || 1) * s.hs; for (let i = 0; i < gl.length; i += 3) { gl[i] = p[0] + gl[i] * k; gl[i + 1] = p[0] + gl[i + 1] * k; } out.inks.push({x0: p[0], x1: q[0], y: p[1], c, hide: c === "", gl}); }
@@ -483,7 +483,8 @@ function pdrLetters(ol, O, font){
       const M = pdrMul(tm, s.m), F = s.f || {}, fm = F.isType3Font && F.fontMatrix ? F.fontMatrix[0] : 0.001, hide = s.mode === 3 || s.mode === 7;
       for (const g of a[0] || []) {
         if (typeof g === "number") { if (F.vertical) y += g * s.fs / 1000; else x -= g * s.fs * s.hs / 1000; continue; } if (!g) continue;
-        const w = (g.width || 0) * fm * s.fs, u = String(g.unicode || ""), sp = !!g.isSpace || !!u && !u.trim(), more = s.ch + (g.isSpace ? s.wd : 0);
+        // (isSpace only says its code is 32, and in a font whose letters are numbered as they're used that's any letter: what it says decides)
+        const w = (g.width || 0) * fm * s.fs, u = String(g.unicode || ""), sp = u ? !u.trim() : !!g.isSpace, more = s.ch + (g.isSpace ? s.wd : 0);
         if (F.vertical) { const vm = g.vmetric || F.defaultVMetrics || [-1000, 0, 880], d = -vm[0] * fm * s.fs + more; out.push({u, p: pdrAt(M, x - w / 2, y - d), q: pdrAt(M, x + w / 2, y - d), v: pdrAt(M, x - w / 2, y), hide, sp, up: true}); y -= d; }
         else { out.push({u, p: pdrAt(M, x, y + s.rise), q: pdrAt(M, x + w * s.hs, y + s.rise), v: pdrAt(M, x, y + s.rise + s.fs), hide, sp}); x += (w + more) * s.hs; }
       }

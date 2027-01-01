@@ -51,6 +51,18 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   const curly = await page("BT /F2 12 Tf 72 700 Td (He said \\223I wrote it\\224 \\226 \\223Ann Lee\\224 \\227 and left) Tj ET"), cm = await marked(curly, {words: ["Ann Lee"], kinds: []}), cr = await X.redact(L, K, curly, cm.job, tools);
   ok((await read(cr.bytes)).pages[0].text.replace(/\s+/g, " ") === "He said “I wrote it” – “ ” — and left", "so a name between curly quotes goes, and the quotes stay: " + (await read(cr.bytes)).pages[0].text);
 
+  // fonts whose letters are numbered as they're used (LibreOffice, and many cut-down ones): code 32 is a letter here (I, in Iris), not a space
+  for (const uni of [true, false]) {
+    const d = await L.PDFDocument.create(), p = d.addPage([612, 792]), abc = ["space", ..."abcdefghijklmnopqrstuvwxyz".split(""), "T", "period", "N", "A", "I"].map((g, k) => [g, k + 1]), says = g => g === "space" ? " " : g === "period" ? "." : g, code = new Map(abc.map(([g, c]) => [says(g), c])), hx = (v, w) => v.toString(16).padStart(w, "0");
+    const f = d.context.obj({Type: "Font", Subtype: "Type1", BaseFont: "Helvetica", FirstChar: 1, LastChar: 32, Widths: Array(32).fill(500)}); f.set(N("Encoding"), d.context.obj({Type: "Encoding", Differences: [1, ...abc.map(([g]) => N(g))]}));
+    if (uni) f.set(N("ToUnicode"), d.context.register(d.context.flateStream(`begincmap 1 begincodespacerange <00> <FF> endcodespacerange ${abc.length} beginbfchar ${abc.map(([g, c]) => `<${hx(c, 2)}> <${hx(says(g).charCodeAt(0), 4)}>`).join("\n")} endbfchar endcmap`)));
+    p.node.setFontDictionary(N("F1"), d.context.register(f)); p.node.addContentStream(d.context.register(d.context.stream(`BT /F1 12 Tf 72 700 Td <${[..."Nurse Iris spoke. It rained."].map(c => hx(code.get(c), 2)).join("")}> Tj ET`)));
+    const b = await d.save({useObjectStreams: false}), m = await marked(b, {words: ["Iris"], kinds: []}); ok(m.marks.length === 1 && m.marks[0].t === "Iris", `a name whose first letter has a space's code is found${uni ? "" : ", in a font that only names its letters"}: ` + JSON.stringify(m.marks.map(x => x.t)));
+    const r = await X.redact(L, K, b, m.job, tools), t = (await read(r.bytes)).pages[0].text.replace(/\s+/g, " ").trim(); ok(t === "Nurse spoke. It rained." && r.rep.letters === 4, `and all four letters go: ${t} (${r.rep.letters})`);
+    // (only its I left under the box: the check sees it)
+    const one = {boxes: new Map([[1, [{o: [72 + 6 * 6 - 0.2, 698], r: 0, w: 6.4, h: 11}]]]), words: m.job.words}, c = await X.recheck(L, K, b, one); ok((c.letters.get(1) || 0) === 1, "and the check afterwards counts it as a letter, not a space");
+  }
+
   /* ---- The gaps ---- */
   const line = await page("BT /F1 12 Tf 72 700 Td (Ann met Bob and Ann met Bob and Ann met Bob and Ann met Bob today) Tj ET"), lm = await marked(line, {words: ["Ann", "Bob"], kinds: []}), lr = await X.redact(L, K, line, lm.job, tools);
   const was = (await look(await open(line), 1)).letters, now = (await look(await open(lr.bytes), 1)).letters.filter(l => !l.sp), free = was.filter(l => !l.sp && !lm.job.boxes.get(1).some(b => X.touches(K, b, l)));

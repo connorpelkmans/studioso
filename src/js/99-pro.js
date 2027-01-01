@@ -2617,11 +2617,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const w = b.querySelector("[data-pr-week]"); if (w) w.addEventListener("change", () => { PR.week = w.value; drawPrint(); });
     const e = b.querySelector("[data-pr-exam]"); if (e) e.addEventListener("change", () => { PR.exam = e.value; drawPrint(); });
   }
+  let prDone = null;
   async function printRaw(html, paper, color, opts){
-    const o = opts || {};
+    const o = opts || {}; if (prDone) prDone();   // (one just printed is over, so what ends it can't end this one)
     paper = paper || (PR && PR.paper) || S().printPaper || "letter";
     let box = document.getElementById("sbPrint"); if (!box) { box = document.createElement("div"); box.id = "sbPrint"; document.body.appendChild(box); }
-    box.className = "pp-" + paper + (color ? " pp-color" : "");
+    box.className = "sm-skip pp-" + paper + (color ? " pp-color" : "");   // (sm-skip: nothing on paper fades in, which would print it before it can be seen)
     box.innerHTML = html;
     let st = document.getElementById("sbPrintPage"); if (!st) { st = document.createElement("style"); st.id = "sbPrintPage"; document.head.appendChild(st); }
     st.textContent = `@page{${o.page || `size:${paper === "a4" ? "A4" : "letter"};margin:12mm`}}`;
@@ -2639,10 +2640,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       }, 80);
       return;
     }
-    const done = () => { document.body.classList.remove("sb-printing"); window.removeEventListener("afterprint", done); };
+    let late = 0; const done = prDone = () => { clearTimeout(late); window.removeEventListener("afterprint", done); if (prDone === done) { prDone = null; document.body.classList.remove("sb-printing"); } };
     window.addEventListener("afterprint", done);
     if (o.mode === "save") toast("In the print window, choose Save as PDF as the printer.");
-    setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
+    setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } late = setTimeout(done, 1500); }, 60);
   }
   const fileName = () => { const k = (KINDS.find(x => x[0] === PR.kind) || [])[1] || "Studyboard", ex = state.tasks[PR.exam]; return (PR.kind === "prep" || PR.kind === "sheet") && ex ? `${ex.title} ${k}` : PR.kind === "week" ? `${k} ${PR.week}` : k; };
   let printing = false;
@@ -2772,6 +2773,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   body.sb-printing>*:not(#sbPrint){display:none!important}
   body.sb-printing{background:#fff!important}
   body.sb-printing #sbPrint{display:block}
+  #sbPrint,#sbPrint *,#sbPrint *::before,#sbPrint *::after{animation:none!important;transition:none!important}
   #sbPrint .pp-page{padding:0;min-height:calc(100vh - 1px);break-after:page}
   #sbPrint .pp-page:last-child{break-after:auto}
   #sbPrint .pp-sheet{height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}
@@ -4329,7 +4331,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         ? `<div class="pdr-box" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%;max-width:${(Math.max(0.05, Math.min(1 - h.r[0][0], h.r[0][2] || 1)) * 100).toFixed(3)}%;font-size:${fs.toFixed(2)}px;color:${boxHex(h)}">${esc(h.cm || "")}</div>`
         : h.m === "n"
         ? `<b class="pdr-note" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%" title="${esc(h.cm || "Comment")}">${NOTE_ICO}</b>`
-        : h.r.map((r, k) => `<i data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%;--h:${markHex(h)}">${h.cm && k === h.r.length - 1 ? `<b class="pdr-cm" aria-hidden="true"></b>` : ""}</i>`).join("")).join(""); });
+        : h.r.map((r, k) => `<i data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%;--h:${markHex(h)}"></i>${h.cm && k === h.r.length - 1 ? `<b class="pdr-cm" data-h="${esc(h.id)}" style="left:${((r[0] + r[2]) * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%" title="${esc(h.cm)}">${NOTE_ICO}</b>` : ""}`).join("")).join(""); });
   }
   /* Text boxes: typed on the page with the Text tool (Write on Slides), kept with the highlights. Tap one to type in it again,
      drag it to move it, clear its words to remove it. The letters are a set part of the page's height, so they grow with the zoom */
@@ -4586,7 +4588,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const shBox = d => ({x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0), fx: d.x1 < d.x0, fy: d.y1 < d.y0});
   document.addEventListener("pointerdown", e => {
     if (!R || !R.shaping || e.button > 0 || !e.target.closest || annoCur() !== "sh") return;
-    const pgEl = e.target.closest("#pdrPages .pdr-page"); if (!pgEl || e.target.closest(".pdr-pic, .pdr-box, .pdr-note, .pdr-flag, .pdr-blank-x")) return;
+    const pgEl = e.target.closest("#pdrPages .pdr-page"); if (!pgEl || e.target.closest(".pdr-pic, .pdr-box, .pdr-note, .pdr-cm, .pdr-flag, .pdr-blank-x")) return;
     e.preventDefault(); hidePop();
     const b = pgEl.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
     shDrag = {pgEl, b, x0: x, y0: y, x1: x, y1: y, g: R.shKind || "arrow", c: R.shCol || "r", el: null};
@@ -4915,10 +4917,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       // a sticky note where you tap, its comment typed straight away
       if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and comments.`); return; }
       const h = stamp({id: uid(), a: R.rev, p: Number(pgEl.dataset.p), m: "n", r: [[Math.max(0, Math.min(0.97, x - 0.011)), Math.max(0, Math.min(0.97, y - 0.011)), 0.022, 0.022]], t: "", cm: "", c: "yellow", at: Date.now()});
-      saveHl(mine().concat([h])); paint(h.p); counts(); setNoting(false);
+      saveHl(mine().concat([h])); paint(h.p); counts(); setNoting(false); toastHide();
       setTimeout(() => cmEdit(h.id), 0); return;
     }
-    const tapped = e.target.closest(".pdr-note"); if (tapped && tapped.dataset.h) { cmEdit(tapped.dataset.h); return; }
+    const tapped = e.target.closest(".pdr-note, .pdr-cm"); if (tapped && tapped.dataset.h) { cmEdit(tapped.dataset.h); return; }
     const mk = R.tv && e.target.closest("mark[data-h]");
     if (R.tv) { const hh = mk && mine().find(z => z.id === mk.dataset.h); if (!hh) { hidePop(); return; } tvPop(hh, mk.getBoundingClientRect()); return; }
     const h = hitAt(mine().filter(z => z.m !== "b" && z.m !== "p" && z.m !== "g" && !QUIET(z)), Number(pgEl.dataset.p), x, y);
@@ -4948,7 +4950,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (h.m === "n" && !text) { saveHl(mine().filter(x => x.id !== id)); paint(h.p); counts(); hidePop(); if (R.side) side(); return; }
     saveHl(mine().map(x => x.id === id ? Object.assign({}, x, {cm: text}) : x), text ? "Comment saved" : null); paint(h.p); hidePop(); if (R.side) side();
   }
-  function setNoting(on){ if (!R) return; R.noting = !!on; const b = $("#pdrCmBtn"); if (b) b.setAttribute("aria-pressed", String(!!on)); const box = $("#pdrPages"); if (box) box.classList.toggle("pdr-noting", !!on); if (on && !R.deck) toast("Tap where the comment goes"); annoSync(); }
+  function setNoting(on){ if (!R) return; R.noting = !!on; const b = $("#pdrCmBtn"); if (b) b.setAttribute("aria-pressed", String(!!on)); const box = $("#pdrPages"); if (box) box.classList.toggle("pdr-noting", !!on); if (on && !R.deck) toast(`${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} where the comment goes`); annoSync(); }
   document.addEventListener("submit", e => { const f = e.target.closest && e.target.closest(".pdr-cmf"); if (!f || !R) return; e.preventDefault(); cmSave(f.dataset.cm, f.querySelector("textarea").value); });
   document.addEventListener("keydown", e => { if (R && e.target && e.target.id === "pdrCm" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.closest("form").requestSubmit(); } });
 
@@ -5488,7 +5490,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   P.addFeature({id: "reader", name: "Reader", where: "Open Reading on a reading's task, or any PDF, Word, PowerPoint or Excel file in Files", free: "Read, Highlight, Notes From Highlights", pro: "Ask, Study, Cards From Highlights", icon: '<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>'});
   P.addFeature({id: "pdftools", name: "PDF Tools", where: "In Files, and under More in the Reader", act: "pdt-tools", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
-  Object.assign(P, {openReader: open, closeReader: () => close(), reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
+  Object.assign(P, {openReader: open, closeReader: () => close(), reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: (n, now) => goTo(n, now),
     // a panel docked beside the page (99-pdf-edit.js) takes Highlights' place, and the pages refit once the column has changed width
     readerSideOff: () => { if (R && R.side) { R.side = false; R.card = null; side(); } },
     // on: a phone shows the paper's whole width, not only the text's (while a header or watermark is being made, which reaches into the margins)
@@ -5587,7 +5589,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-hl i.m-u,.pdr-hl i.m-s{background:none;opacity:1;mix-blend-mode:normal;border-radius:0}
 .pdr-hl i.m-u{border-bottom:2px solid var(--h)}
 .pdr-hl i.m-s::after{content:"";position:absolute;left:0;right:0;top:52%;border-top:2px solid var(--h)}
-.pdr-cm{position:absolute;right:-7px;top:-7px;width:10px;height:10px;border-radius:50%;background:#E8B92E;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.pdr-cm{position:absolute;width:16px;height:16px;margin:-11px 0 0 -4px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.pdr-cm svg{display:block;width:16px;height:16px}
+.pdr-cm::after{content:"";position:absolute;inset:-5px}
 .pdr-note{position:absolute;display:block;width:22px;height:22px;pointer-events:auto;touch-action:none;cursor:grab;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .pdr-note.dragging{cursor:grabbing;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
 .pdr-cmbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent)}
