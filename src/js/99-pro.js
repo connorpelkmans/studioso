@@ -2617,15 +2617,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const w = b.querySelector("[data-pr-week]"); if (w) w.addEventListener("change", () => { PR.week = w.value; drawPrint(); });
     const e = b.querySelector("[data-pr-exam]"); if (e) e.addEventListener("change", () => { PR.exam = e.value; drawPrint(); });
   }
-  function printRaw(html, paper, color, opts){
+  async function printRaw(html, paper, color, opts){
     const o = opts || {};
     paper = paper || (PR && PR.paper) || S().printPaper || "letter";
     let box = document.getElementById("sbPrint"); if (!box) { box = document.createElement("div"); box.id = "sbPrint"; document.body.appendChild(box); }
     box.className = "pp-" + paper + (color ? " pp-color" : "");
     box.innerHTML = html;
     let st = document.getElementById("sbPrintPage"); if (!st) { st = document.createElement("style"); st.id = "sbPrintPage"; document.head.appendChild(st); }
-    st.textContent = `@page{size:${paper === "a4" ? "A4" : "letter"};margin:12mm}`;
+    st.textContent = `@page{${o.page || `size:${paper === "a4" ? "A4" : "letter"};margin:12mm`}}`;
     if (dlg.open && !o.keep) dlg.close();   // (keep: the sheet stays open under the print, when what's printed is drawn from it)
+    const pics = [...box.querySelectorAll("img")]; if (pics.length) await Promise.all(pics.map(i => i.decode ? i.decode().catch(() => {}) : 0));   // (a print started before a picture is ready leaves it out)
     document.body.classList.add("sb-printing");
     const D = window.studiosoDesktop;
     if (D && typeof D.printPdf === "function") {
@@ -2773,6 +2774,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   body.sb-printing #sbPrint{display:block}
   #sbPrint .pp-page{padding:0;min-height:calc(100vh - 1px);break-after:page}
   #sbPrint .pp-page:last-child{break-after:auto}
+  #sbPrint .pp-sheet{height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}
+  #sbPrint .pp-sheet:last-child{break-after:auto}
+  #sbPrint .pp-sheet img{width:100%;height:100%;object-fit:contain}
   #sbPrint .pp-cg{min-height:0;flex:1}
   #sbPrint{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

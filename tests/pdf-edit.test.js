@@ -7,6 +7,7 @@ const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i)
 const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind, pdeStripPage, pdeSweep");
 const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace, pdeTextOf, pdeFontkit, pdeNeeds, pdeCantDraw, PDE_LETTERS, PDE_SIGNS, pdeKit, pdeSweep");
 const E2 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeParaAt");
+const E3 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeStream, pdeFindIn");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens, pdtReadDocx");
 const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
@@ -646,6 +647,17 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     ok(wc.every(t => at(cited, t.slice(0, 14)).t === t && at(cited, t.slice(0, 14)).ind === -36), "works-cited entries keep to themselves, with their hanging indent");
     const wk = [it("Week 1: Cells and membranes. Read chapter one.", 72, 600), it("Week 2: Energy and enzymes. Hall B lab.", 72, 570), ...flow("Safety comes first in every lab session this term. Students must wear goggles and closed shoes at all times.", 72, 500, 250, {lead: 14})];
     ok(at(wk, "Week 1") === null && at(wk, "Safety").lines.length === 3, "two short lines spaced apart aren't a paragraph");
+  }
+  /* Find: a page's text in one piece */
+  {
+    const it = (str, x, y, w, o) => Object.assign({str, o: [x, y], r: 0, w, fs: 12}, o), F = (items, q, o) => { const st = E3.pdeStream(items); return E3.pdeFindIn(st.t, q, o).map(([a, b]) => st.t.slice(a, b)); };
+    const pg = [it("Students must wear ", 72, 700, 100), it("goggles", 172, 700, 40, {b: 1}), it(" and closed", 212, 700, 60), it("shoes at all times. The experi-", 72, 686, 170), it("ment ends at noon.", 72, 672, 100), it("A well-", 72, 640, 40), it("known caf\u00e9 (est. 1990) says \u201chello\u201d", 72, 626, 200)];
+    ok(F(pg, "wear goggles and").length === 1 && F(pg, "closed shoes").length === 1, "a phrase with a bold word in it, and one over the end of a line, are found");
+    ok(F(pg, "experiment").length === 1 && F(pg, "well-known").length === 1, "a word broken by a hyphen at the end of a line is found, and one written with a hyphen");
+    ok(F(pg, "cafe").length === 1 && F(pg, "Caf\u00e9").length === 1 && F(pg, "cafe", {mc: 1}).length === 0 && F(pg, '"hello"').length === 1, "accents and curly quotes don't have to be typed");
+    ok(F(pg, "at", {ww: 1}).length === 2 && F(pg, "no", {ww: 1}).length === 0 && F(pg, "no").length === 2, "whole words only");
+    ok(F(pg, "(est. 1990)").length === 1 && F(pg, ".*").length === 0 && F(pg, "  ").length === 0 && F(pg, "Students", {mc: 1}).length === 1 && F(pg, "students", {mc: 1}).length === 0, "signs are only signs; spaces alone find nothing; Match case");
+    ok(E3.pdeStream([it("Total", 72, 700, 30), it("$40", 400, 700, 20)]).t === "Total $40", "words far apart on a line have a space between them");
   }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error("FAIL:", e && e.stack || e); process.exit(1); });

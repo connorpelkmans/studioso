@@ -111131,15 +111131,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const w = b.querySelector("[data-pr-week]"); if (w) w.addEventListener("change", () => { PR.week = w.value; drawPrint(); });
     const e = b.querySelector("[data-pr-exam]"); if (e) e.addEventListener("change", () => { PR.exam = e.value; drawPrint(); });
   }
-  function printRaw(html, paper, color, opts){
+  async function printRaw(html, paper, color, opts){
     const o = opts || {};
     paper = paper || (PR && PR.paper) || S().printPaper || "letter";
     let box = document.getElementById("sbPrint"); if (!box) { box = document.createElement("div"); box.id = "sbPrint"; document.body.appendChild(box); }
     box.className = "pp-" + paper + (color ? " pp-color" : "");
     box.innerHTML = html;
     let st = document.getElementById("sbPrintPage"); if (!st) { st = document.createElement("style"); st.id = "sbPrintPage"; document.head.appendChild(st); }
-    st.textContent = `@page{size:${paper === "a4" ? "A4" : "letter"};margin:12mm}`;
+    st.textContent = `@page{${o.page || `size:${paper === "a4" ? "A4" : "letter"};margin:12mm`}}`;
     if (dlg.open && !o.keep) dlg.close();   // (keep: the sheet stays open under the print, when what's printed is drawn from it)
+    const pics = [...box.querySelectorAll("img")]; if (pics.length) await Promise.all(pics.map(i => i.decode ? i.decode().catch(() => {}) : 0));   // (a print started before a picture is ready leaves it out)
     document.body.classList.add("sb-printing");
     const D = window.studiosoDesktop;
     if (D && typeof D.printPdf === "function") {
@@ -111287,6 +111288,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   body.sb-printing #sbPrint{display:block}
   #sbPrint .pp-page{padding:0;min-height:calc(100vh - 1px);break-after:page}
   #sbPrint .pp-page:last-child{break-after:auto}
+  #sbPrint .pp-sheet{height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}
+  #sbPrint .pp-sheet:last-child{break-after:auto}
+  #sbPrint .pp-sheet img{width:100%;height:100%;object-fit:contain}
   #sbPrint .pp-cg{min-height:0;flex:1}
   #sbPrint{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -121805,9 +121809,9 @@ function pdeProbe(L, doc, n, edits){
 function pdeFontRights(fk){
   const t = fk && fk["OS/2"] && fk["OS/2"].fsType;
   if (!t || typeof t !== "object") return {ok: true, subset: true, why: ""};
-  if (t.bitmapOnly) return {ok: false, why: "This font's licence only allows its bitmaps to be embedded, so it can't be put in a PDF as text."};
-  if (t.noEmbedding && !t.viewOnly && !t.editable) return {ok: false, why: "This font's licence doesn't allow putting it in a PDF (its embedding setting is “Restricted”). Pick another font."};
-  return {ok: true, subset: !t.noSubsetting, why: t.viewOnly && !t.editable ? "This font's licence allows it in PDFs for viewing and printing only." : ""};
+  if (t.bitmapOnly) return {ok: false, why: "This font's license only allows its bitmaps to be embedded, so it can't be put in a PDF as text."};
+  if (t.noEmbedding && !t.viewOnly && !t.editable) return {ok: false, why: "This font's license doesn't allow putting it in a PDF (its embedding setting is “Restricted”). Pick another font."};
+  return {ok: true, subset: !t.noSubsetting, why: t.viewOnly && !t.editable ? "This font's license allows it in PDFs for viewing and printing only." : ""};
 }
 
 /* Paragraphs: words into lines no wider than the paragraph (measure gives a string's width, in page units) */
@@ -122344,6 +122348,41 @@ function pdeParaAt(items, o, opt){
   const inPar = new Set(par.flatMap(l => l.items)), top = par[0].o[1] + par[0].fs * 0.9, bot = par[par.length - 1].o[1] - par[0].fs * 0.3;
   const stray = items.some(it => String(it.str).trim() && !inPar.has(it) && it.o[1] < top && it.o[1] > bot && it.o[0] < x + Math.max(...par.map(l => l.x1)) - x && it.o[0] + it.w > Math.min(x, par[0].x0));
   return {lines: par.map(l => ({o: l.o, w: l.w, y0: l.y0, y1: l.y1, old: l.str})), W, lh, al: justified ? "j" : "l", t, first: par[0], x, ind, stray, faces: fns.length > 1 && !runs, runs, sty};
+}
+
+/* Find: a page's pieces of text, in reading order, as one text to look in, so a phrase is found when it goes on over the end of a line or
+   part of it is bold. Gives {t, at: where each piece starts in t}. \u0001: a line that ends in a hyphen goes on here */
+function pdeStream(items){
+  let t = ""; const at = [];
+  items.forEach((it, k) => {
+    const p = items[k - 1], s = String(it.str);
+    if (p && t) {
+      const same = Math.abs(it.r || 0) < 0.5 && Math.abs(p.o[1] - it.o[1]) < Math.min(p.fs, it.fs) * 0.5 && it.o[0] >= p.o[0];
+      if (!same && /\p{L}[-\u00ad\u2010]$/u.test(t)) t += "\u0001"; else if ((!same || it.o[0] - p.o[0] - p.w > it.fs * 0.15) && !/\s$/.test(t) && !/^\s/.test(s)) t += " ";
+    }
+    at.push(t.length); t += s;
+  });
+  return {t, at};
+}
+/* Where q is in t: [[from, to], …]. Straight or curly quotes, short or long dashes, one space or several, accents left off, and a word
+   broken by a hyphen at the end of a line all count as the same. o: {mc: match capitals (and accents), ww: whole words only} */
+let PDE_ACC = null;
+function pdeFindIn(t, q, o){
+  q = String(q || ""); if (!q.trim()) return [];
+  if (!PDE_ACC) { PDE_ACC = {}; for (let c = 0xc0; c < 0x250; c++) { const ch = String.fromCharCode(c), b = ch.normalize("NFD")[0]; if (b !== ch && /[a-zA-Z]/.test(b)) PDE_ACC[b] = (PDE_ACC[b] || "") + ch; } }
+  const word = c => c !== undefined && /[\p{L}\p{N}]/u.test(c), mc = !!(o && o.mc); let src = "", was = "";
+  for (const c of q.replace(/\s+/g, " ")) {
+    if (word(was) && word(c)) src += "(?:[-\\u00ad\\u2010]\\u0001)?";
+    src += c === " " ? "\\s+" : /['\u2018\u2019\u02BC\u2032]/.test(c) ? "['\u2018\u2019\u02BC\u2032]" : /["\u201C\u201D\u2033]/.test(c) ? "[\"\u201C\u201D\u2033]" : /[-\u2010\u2011\u2013\u2014]/.test(c) ? "[\\-\u2010\u2011\u2013\u2014]\\u0001?"
+      : !mc && PDE_ACC[c] ? `[${c}${PDE_ACC[c]}]` : c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"); was = c;
+  }
+  const re = new RegExp(src, mc ? "gu" : "giu"), out = []; let m;
+  while ((m = re.exec(t))) {
+    const i = m.index, j = i + m[0].length; if (j === i) { re.lastIndex++; continue; }
+    if (o && o.ww && ((word(t[i]) && word(t[i - 1])) || (word(t[j - 1]) && word(t[j])))) { re.lastIndex = i + 1; continue; }
+    out.push([i, j]);
+  }
+  return out;
 }
 
 /* Fillable fields found on a flat worksheet: blank lines (drawn, or typed underscores), boxes to write in, and tick boxes.
@@ -123245,6 +123284,7 @@ function pdrAsk(pages, q, prev, max){
   const PDFLIB_URL = "vendor/pdflib/pdf-lib.min.js", FONTKIT_URL = "vendor/pdflib/fontkit.umd.min.js";
   const ico = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = {
+    print: '<path d="M7 9V3h10v6M7 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3"/><path d="M7 14h10v7H7z"/>',
     edit: '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 7l3 3"/>',
     text: '<path d="M5 6V5h14v1M12 5v14M9 19h6"/>', add: '<path d="M4 7V5h10v2M9 5v12M7 17h4"/><path d="M18 13v6M15 16h6"/>',
     white: '<path d="M20 20H9l-5-5a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0L21 8a2 2 0 0 1 0 2.8L11 20"/><path d="M8.5 8.5l7 7"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -123992,7 +124032,10 @@ function pdrAsk(pages, q, prev, max){
       if (ev.isComposing || ev.keyCode === 229) return;   // typing with an IME (Chinese, Japanese…): its own keys
       // Escape and Tab finish too, keeping what was typed (Ctrl+Z takes it back); focus stays on what was typed in
       if (ev.key === "Escape" || ev.key === "Tab") { ev.preventDefault(); ev.stopPropagation(); commit(); if (E && !E.ed) focusPicked(); return; }
-      if (ev.key === "Enter" && (E.ed.e.k === "t" || ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); commit(); }
+      if (ev.key === "Enter" && (E.ed.e.k === "t" || ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); commit(); return; }
+      // Ctrl+B and Ctrl+I are the B and I above, and the caret stays where it was
+      const fk = (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && {b: "b", i: "i"}[String(ev.key).toLowerCase()];
+      if (fk) { ev.preventDefault(); ev.stopPropagation(); faceKey(fk); }
     });
     t.addEventListener("input", () => {
       if (!E || !E.ed) return;
@@ -124003,6 +124046,7 @@ function pdrAsk(pages, q, prev, max){
       // the page's layer never scrolls sideways to follow the caret (that would shift every edit on the page)
       const L = t.closest(".pde-layer"); if (L && (L.scrollLeft || L.scrollTop)) { L.scrollLeft = 0; L.scrollTop = 0; }
       // (Shrink to Fit comes and goes with the paragraph's length: the bar is redrawn before the note is written on it)
+      { const lb = dlg.querySelector('.pde-bar [data-act="pde-line"]'); if (lb) lb.hidden = true; }   // (Edit One Line is for before anything's typed)
       { const lg = longer(ed.e); if (lg !== !!E.longer) { E.longer = lg; bar(); } }
       note(bad.length ? badMsg(bad, ed.e) : "", !!bad.length); t.classList.toggle("bad", !!bad.length);
       if (!bad.length) fitNote(ed.e, txt).then(w => { if (E && E.ed === ed && w) note(w, true); }).catch(() => {});
@@ -124013,6 +124057,14 @@ function pdrAsk(pages, q, prev, max){
       if (!t.isConnected) { E.ed.refocus = true; return; }
       if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".pde-bar,.pde-e.editing,.pde-pop,.ask-dlg"))) commit();
     }, 120));
+  }
+  // where the caret (or what's picked) is in what's being typed: [from, to] in letters
+  function caretOf(t){
+    try { const s = getSelection(); if (!s.rangeCount || !t.contains(s.anchorNode)) return null; const r = s.getRangeAt(0), to = (n, o) => { const q = document.createRange(); q.selectNodeContents(t); q.setEnd(n, o); return q.toString().length; }; return [to(r.startContainer, r.startOffset), to(r.endContainer, r.endOffset)]; } catch (e) { return null; }
+  }
+  function faceKey(k){
+    const e = selected(), at = E.ed && E.ed.el && caretOf(E.ed.el); if (!e || !/^[tpn]$/.test(e.k)) return;
+    restyle({[k]: e[k] ? 0 : 1}); if (at && E.ed && E.ed.el) { E.ed.el.focus({preventScroll: true}); setCaret(E.ed.el, at[0], at[1]); }
   }
   function setCaret(t, a, b){
     try {
@@ -124495,6 +124547,7 @@ function pdrAsk(pages, q, prev, max){
     const onPages = !t || t === document.body || t === dlg || !!(t.closest && t.closest("#pdrPages"));
     if (!onPages && /^(Enter|Arrow.*)$/.test(ev.key)) return;
     const key = String(ev.key).toLowerCase(), mod = (ev.ctrlKey || ev.metaKey) && !ev.altKey;
+    if (mod && !ev.shiftKey && (key === "b" || key === "i") && E.sel) { const e = selected(); if (e && /^[tpn]$/.test(e.k)) { ev.preventDefault(); ev.stopPropagation(); restyle({[key]: e[key] ? 0 : 1}); return; } }
     if (mod && key === "z") { ev.preventDefault(); ev.stopPropagation(); histStep(ev.shiftKey ? 1 : -1); return; }
     if (mod && key === "y") { ev.preventDefault(); ev.stopPropagation(); histStep(1); return; }
     if (mod && key === "c" && !String(getSelection()).trim()) { if (copyPicked()) { ev.preventDefault(); ev.stopPropagation(); } return; }
@@ -124570,39 +124623,40 @@ function pdrAsk(pages, q, prev, max){
   }
 
   /* Find and replace, across every page */
-  function findRe(){
-    const q = E.find.q; if (!q) return null;
-    // straight or curly quotes, short or long dashes, and one space or several: the words are found however the PDF has them
-    const src = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/['\u2018\u2019\u02BC\u2032]/g, "['\u2018\u2019\u02BC\u2032]").replace(/["\u201C\u201D\u2033]/g, "[\"\u201C\u201D\u2033]").replace(/[-\u2010\u2011\u2013\u2014]/g, "[\\-\u2010\u2011\u2013\u2014]").replace(/\s+/g, "\\s+");
-    try { return new RegExp(E.find.ww ? `(?<![\\p{L}\\p{N}])${src}(?![\\p{L}\\p{N}])` : src, E.find.mc ? "gu" : "giu"); } catch (e) { return null; }
-  }
-  // every line on every page that has the words (or an edit's text that has them)
+  const findIn = t => pdeFindIn(t, E.find.q, E.find);
+  // every match on every page, in reading order: {n, parts: [{it, s, l, t}]} on the page (t: the change made to that line), or {n, edit, k} for
+  // the k-th one in a paragraph or text box changed or added here
   async function findAll(){
-    const re = findRe(), r = R(); if (!re || !r || !r.doc) return [];
-    const out = [], list = mine();
-    const my = findT, S = E;
+    const r = R(); if (!E.find.q.trim() || !r || !r.doc) return [];
+    const out = [], list = mine(), my = findT, S = E;
     for (let n = 1; n <= r.doc.numPages; n++) {
       // stopped by a newer search, or the editor closed or saved while it searched
       if (my !== findT || !E || E !== S) return out;
-      if (n % 15 === 0) { const el = $("#pdeFindN"); if (el) el.textContent = `Searching page ${n} of ${r.doc.numPages}…`; }
+      if (n % 15 === 0) ["#pdeFindN", "#pdrFindN"].forEach(q => { const el = $(q); if (el) el.textContent = `Searching page ${n} of ${r.doc.numPages}…`; });
       // only text you can see (on pages drawn so far; pages not drawn yet are searched as they are)
       const pgv = E.pages.get(n), info = await pageInfo(n); if (!E || E !== S) return out;
-      const items = info.filter(it => !pgv || inked(pgv, it));
-      for (const it of items) {
-        const t = list.find(e => e.k === "t" && e.p === n && Math.abs(e.o[0] - it.o[0]) < 0.5 && Math.abs(e.o[1] - it.o[1]) < 0.5);
-        const p = list.find(e => e.k === "p" && e.p === n && e.lines.some(l => Math.abs(l.o[1] - it.o[1]) < it.fs * 0.3 && it.o[0] >= l.o[0] - 1 && it.o[0] <= l.o[0] + l.w + 1));
-        if (p) continue;
-        const text = t ? t.t : it.str; re.lastIndex = 0; const hits = (text.match(re) || []).length;
-        if (hits) out.push({n, it, t, hits});
+      const here = list.filter(e => e.p === n), inEdit = e => findIn(e.t).forEach((m, k) => out.push({n, edit: e, k})); let run = [];
+      const flush = () => {
+        if (!run.length) return; const st = pdeStream(run.map(x => Object.assign({}, x.it, {str: x.str})));
+        findIn(st.t).forEach(([a, b]) => { const parts = []; run.forEach((x, k) => { const s = Math.max(a, st.at[k]), z = Math.min(b, st.at[k] + x.str.length); if (z > s) parts.push({it: x.it, t: x.t, s: s - st.at[k], l: z - s, len: x.str.length || 1}); }); if (parts.length) out.push({n, parts}); });
+        run = [];
+      };
+      const done = new Set();
+      for (const it of info) {
+        if (pgv && !inked(pgv, it)) continue;
+        const p = here.find(e => e.k === "p" && e.lines.some(l => Math.abs(l.o[1] - it.o[1]) < it.fs * 0.3 && it.o[0] >= l.o[0] - 1 && it.o[0] <= l.o[0] + l.w + 1));
+        if (p) { if (!done.has(p)) { done.add(p); flush(); inEdit(p); } continue; }
+        const t = here.find(e => e.k === "t" && Math.abs(e.o[0] - it.o[0]) < 0.5 && Math.abs(e.o[1] - it.o[1]) < 0.5);
+        if (!t || t.t) run.push({it, t, str: t ? t.t : it.str});
       }
-      list.filter(e => e.p === n && (e.k === "p" || e.k === "n")).forEach(e => { re.lastIndex = 0; const hits = (e.t.match(re) || []).length; if (hits) out.push({n, edit: e, hits}); });
+      flush(); here.filter(e => (e.k === "p" && !done.has(e)) || e.k === "n").forEach(inEdit);
     }
     return out;
   }
   let findT = 0;
   async function findCount(){
     const my = ++findT, all = await findAll(); if (my !== findT || !E) return;
-    E.find.all = all; E.find.hits = findHits(all); if (E.find.at >= E.find.hits.length) E.find.at = -1;
+    E.find.hits = all; if (E.find.at >= E.find.hits.length) E.find.at = -1;
     findLabel(); drawFind();
     dlg.querySelectorAll('[data-act="pde-find-all"],[data-act="pde-find-one"]').forEach(go => { go.disabled = !E.find.hits.length; });
   }
@@ -124612,17 +124666,7 @@ function pdrAsk(pages, q, prev, max){
     const t = E.find.q ? (n ? (E.find.at >= 0 ? `${E.find.at + 1} of ${n}` : `${n} match${n === 1 ? "" : "es"} on ${pages} page${pages === 1 ? "" : "s"}`) : "No matches") : "";
     ["#pdeFindN", "#pdrFindN"].forEach(s => { const el = $(s); if (el) el.textContent = t; });
   }
-  // each match on its own (a line can hold several), with where it sits in the line, so it can be coloured on the page
-  function findHits(all){
-    const re = findRe(), out = []; if (!re) return out;
-    for (const m of all) {
-      if (!m.it) { for (let k = 0; k < m.hits; k++) out.push({n: m.n, edit: m.edit, k, m}); continue; }   // in a paragraph or text box you changed or added
-      const text = m.t ? m.t.t : m.it.str; re.lastIndex = 0; let x, k = 0;
-      while ((x = re.exec(text))) { if (!x[0].length) { re.lastIndex++; continue; } out.push({n: m.n, it: m.it, s: x.index, l: x[0].length, len: text.length || 1, t: m.t, k: k++, m}); }
-    }
-    return out;
-  }
-  // every match coloured on the pages drawn so far, the current one stronger
+  // every match colored on the pages drawn so far, the current one stronger
   function drawFind(n){
     if (!E) return;
     const on = !!E.find.q && (E.on ? E.tool === "find" : !!E.rfind), hits = on ? E.find.hits || [] : [];
@@ -124640,19 +124684,20 @@ function pdrAsk(pages, q, prev, max){
           const rg = document.createRange(); rg.setStart(best.firstChild, h.s); rg.setEnd(best.firstChild, h.s + h.l); const r = rg.getBoundingClientRect();
           if (r.width) return {x: (r.left - pr.left) / k, y: Math.min((r.top - pr.top) / k, lb.y), w: r.width / k, h: Math.max(r.height / k, lb.h)};
         }
-        const a = (it.r || 0) * Math.PI / 180, d = it.w * h.s / h.len;
-        return vpBox(pg, Object.assign({}, it, {o: [it.o[0] + d * Math.cos(a), it.o[1] + d * Math.sin(a)], w: it.w * h.l / h.len}));
+        // (as shares of the line, measured in a look-alike of its font)
+        const str = String(it.str), font = `${it.i ? "italic " : ""}${it.b ? 700 : 400} 100px ${it.cf || FAM_CSS.h}`, all = cssWidth(font, str), to = q => q ? it.w * cssWidth(font, str.slice(0, q)) / all : 0, a = (it.r || 0) * Math.PI / 180, d = to(h.s);
+        return vpBox(pg, Object.assign({}, it, {o: [it.o[0] + d * Math.cos(a), it.o[1] + d * Math.sin(a)], w: to(h.s + h.l) - d}));
       };
       // words in something changed or added here: where they are in the box drawn for it (a match over two lines has two)
-      const inEdit = h => {
-        const el = pg.el.querySelector(`.pde-e[data-e="${CSS.escape((h.edit || h.t).id)}"]`), re = findRe(); if (!el || !re) return [];
+      const inEdit = (e, k, s0, l0) => {
+        const el = pg.el.querySelector(`.pde-e[data-e="${CSS.escape(e.id)}"]`); if (!el) return [];
         const nodes = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let s = "", at; while ((at = w.nextNode())) { if (s && !/\s$/.test(s)) s += "\n"; nodes.push([at, s.length]); s += at.data; }
-        let m, k = 0; while ((m = re.exec(s)) && k < h.k) { k++; if (!m[0].length) re.lastIndex++; } if (!m) return [];
-        const spot = q => { const x = [...nodes].reverse().find(v => v[1] <= q); return x && [x[0], Math.min(q - x[1], x[0].data.length)]; }, a = spot(m.index), z = spot(m.index + m[0].length - 1); if (!a || !z) return [];
+        const m = k == null ? [s0, s0 + l0] : findIn(s)[k]; if (!m || m[1] > s.length) return [];
+        const spot = q => { const x = [...nodes].reverse().find(v => v[1] <= q); return x && [x[0], Math.min(q - x[1], x[0].data.length)]; }, a = spot(m[0]), z = spot(m[1] - 1); if (!a || !z) return [];
         const rg = document.createRange(); rg.setStart(a[0], a[1]); rg.setEnd(z[0], Math.min(z[1] + 1, z[0].data.length));
         return [...rg.getClientRects()].filter(r => r.width > 1).map(r => ({x: (r.left - pr.left) / k0, y: (r.top - pr.top) / k0, w: r.width / k0, h: r.height / k0}));
       };
-      L.innerHTML = here.map(([h, i]) => (h.edit || h.t ? inEdit(h) : [boxOf(h)]).map(b => {
+      L.innerHTML = here.map(([h, i]) => (h.edit ? inEdit(h.edit, h.k) : h.parts.flatMap(q => q.t ? inEdit(q.t, null, q.s, q.l) : [boxOf(q)])).map(b => {
         return `<i class="pde-fm${i === E.find.at ? " cur" : ""}" style="left:${(b.x - 1).toFixed(1)}px;top:${(b.y - 1).toFixed(1)}px;width:${(b.w + 2).toFixed(1)}px;height:${(b.h + 2).toFixed(1)}px"></i>`;
       }).join("")).join("");
     });
@@ -124684,6 +124729,12 @@ function pdrAsk(pages, q, prev, max){
   document.addEventListener("input", ev => { if (E && ev.target && ev.target.id === "pdrFindQ") { E.find.q = ev.target.value; E.find.at = -1; findCount(); } });
   document.addEventListener("keydown", ev => {
     if (E && ev.target && ev.target.id === "pdrFindQ" && ev.key === "Enter") { ev.preventDefault(); findStep(ev.shiftKey ? -1 : 1); return; }
+    // Ctrl+S saves the edits and Ctrl+P prints the PDF (the browser's own would save or print the app behind it)
+    const sp = E && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && {s: 1, p: 1}[String(ev.key).toLowerCase()] && dlg.open && dlg.querySelector(".pdr-sheet") && R() && R().doc && !R().doc.office;
+    if (sp && ![...document.querySelectorAll("dialog[open]")].some(d => d !== dlg && d.matches(":modal"))) {
+      ev.preventDefault(); ev.stopPropagation(); if (E.ed) { commit(); if (E.ed) return; }
+      if (String(ev.key).toLowerCase() === "p") printPanel(); else if (mine().length) { if (!E.on) setOn(true); saveVersion(); } else toast(E.on ? "Nothing to save yet: there are no edits" : "Highlights and comments are saved as you make them"); return;
+    }
     // Ctrl+F (⌘F) in the reader finds in the PDF, not the page behind it: the reader's Find, or Edit's Find tool
     if (!E || !(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || String(ev.key).toLowerCase() !== "f" || !dlg.open || !dlg.querySelector(".pdr-sheet") || !E.pages.size) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -124695,32 +124746,34 @@ function pdrAsk(pages, q, prev, max){
   // Replace: the match you're on, then on to the next one (the first press only shows which one that is)
   async function replaceOne(){
     const F = E.find, h = (F.hits || [])[F.at]; if (!h) { findStep(1); return; }
-    const at = F.at, again = findRe() && findRe().test(F.r); await replaceAll(h); if (!E) return;
+    const at = F.at, again = findIn(F.r).length > 0; await replaceAll(h); if (!E) return;
     await findCount(); if (!E || !E.find.hits.length) return;
     E.find.at = Math.min(at + (again ? 1 : 0), E.find.hits.length - 1) - 1; if (at + (again ? 1 : 0) >= E.find.hits.length) E.find.at = -1; findStep(1);
   }
   async function replaceAll(only){
-    const re = findRe(); if (!re) return;
-    const all = only ? [Object.assign({}, only.m, {hits: 1})] : await findAll(); if (!all.length) return;
-    let list = mine(), n = 0, full = 0; const skip = new Set();
-    if (!(await libDoc().catch(() => null))) return;
+    const all = only ? [only] : await findAll(); if (!all.length || !(await libDoc().catch(() => null))) return;
+    let list = mine(), n = 0, full = 0, skipped = 0; const skip = new Set();
     // (the words go in as typed: "$" is only a dollar sign; quotes are curly where the words they replace had curly ones)
     const swap = m => /[\u2018\u2019\u201C\u201D]/.test(m) ? E.find.r.replace(/(^|[\s([])"/g, "$1\u201C").replace(/"/g, "\u201D").replace(/(^|[\s([])'/g, "$1\u2018").replace(/'/g, "\u2019") : E.find.r;
-    const fix = s => { let c = -1; re.lastIndex = 0; return pdeTidy(s.replace(re, m => { c++; return !only || c === only.k ? swap(m) : m; })); };
-    // an edit with the new words, unless its font can't draw them
-    const take = (x, t, hits) => { const bad = badFor(x, t); if (bad.length) { bad.forEach(ch => skip.add(ch)); return false; } n += hits; return true; };
-    let skipped = 0;
-    for (const m of all) {
-      const old = m.edit || m.t;
-      if (old) {
-        const x = list.find(y => y.id === old.id), t = fix(x.t);
-        // (a paragraph's italics and bold stay with their words: the matches are swapped one at a time, last first)
-        let runs = x.runs; if (runs) { let cur = x.t; re.lastIndex = 0; const ms = [...x.t.matchAll(re)].filter((mm, i) => !only || i === only.k).reverse(); for (const mm of ms) { const nx = cur.slice(0, mm.index) + swap(mm[0]) + cur.slice(mm.index + mm[0].length); runs = pdeRunsMap(runs, cur, nx); cur = nx; if (!runs) break; } if (runs && cur !== t) runs = pdeRunsMap(runs, cur, t); }
-        if (take(x, t, m.hits)) list = list.map(y => { if (y.id !== x.id) return y; const z = Object.assign({}, y, {t}); if (y.runs) { if (runs) z.runs = runs; else { delete z.runs; delete z.sty; } } return z; }); else skipped += m.hits; continue;
-      }
-      if (countOf(list, false) >= MAX_EDITS) { full += m.hits; continue; }
-      const pg = E.pages.get(m.n), e = lineEdit(m.n, m.it, pg ? sample(pg, vpBox(pg, m.it)) : null); e.t = fix(e.t);
-      if (take(e, e.t, m.hits)) list.push(e); else skipped += m.hits;
+    // whether the font of what's changed can draw the new words
+    const able = (x, t) => { const bad = badFor(x, t); bad.forEach(ch => skip.add(ch)); return !bad.length; };
+    // in paragraphs and text boxes changed or added here (a paragraph's italics and bold stay with their words: swapped one at a time, last first)
+    for (const id of new Set(all.filter(h => h.edit).map(h => h.edit.id))) {
+      const x = list.find(y => y.id === id), ks = new Set(all.filter(h => h.edit && h.edit.id === id).map(h => h.k)); let cur = x.t, runs = x.runs;
+      findIn(x.t).filter((m, k) => ks.has(k)).reverse().forEach(([a, b]) => { const nx = cur.slice(0, a) + swap(cur.slice(a, b)) + cur.slice(b); if (runs) runs = pdeRunsMap(runs, cur, nx); cur = nx; });
+      const t = pdeTidy(cur); if (runs && cur !== t) runs = pdeRunsMap(runs, cur, t);
+      if (!able(x, t)) { skipped += ks.size; continue; }
+      n += ks.size; list = list.map(y => { if (y.id !== id) return y; const z = Object.assign({}, y, {t}); if (y.runs) { if (runs) z.runs = runs; else { delete z.runs; delete z.sty; } } return z; });
+    }
+    // on the page: each line with something to change. A match over two lines goes in where it starts, and the rest of it comes out of the next
+    const lines = new Map(), onPg = all.filter(h => h.parts);
+    onPg.forEach(h => h.parts.forEach((q, i) => { if (!lines.has(q.it)) lines.set(q.it, {n: h.n, it: q.it, t: q.t, ops: []}); lines.get(q.it).ops.push({h, s: q.s, l: q.l, first: !i, last: i === h.parts.length - 1}); }));
+    const no = new Set(), lineOf = m => { let t = m.t ? m.t.t : m.it.str; m.ops.filter(o => !no.has(o.h)).sort((a, b) => b.s - a.s).forEach(o => { const was = t.slice(o.s, o.s + o.l), end = t.slice(o.s + o.l); t = t.slice(0, o.s) + (o.first ? swap(was) : "") + (o.first || o.s ? end : end.replace(/^\s+/, "")); }); return pdeTidy(t); };
+    for (const m of lines.values()) { const pg = E.pages.get(m.n); m.e = m.t || lineEdit(m.n, m.it, pg ? sample(pg, vpBox(pg, m.it)) : null); if (!able(m.e, lineOf(m))) m.ops.forEach(o => { if (!no.has(o.h)) { no.add(o.h); skipped++; } }); }
+    for (const m of lines.values()) {
+      const ops = m.ops.filter(o => !no.has(o.h)); if (!ops.length) continue;
+      if (!m.t && countOf(list, false) >= MAX_EDITS) { ops.forEach(o => { if (o.first) { no.add(o.h); full++; } }); continue; }
+      const t = lineOf(m); list = m.t ? list.map(y => y.id === m.t.id ? Object.assign({}, y, {t}) : y) : list.concat([Object.assign(m.e, {t})]); n += ops.filter(o => o.first).length;
     }
     const why = [skipped ? `skipped ${skipped}: ${[...skip].slice(0, 6).join(" ")} ${skip.size === 1 ? "isn't" : "aren't"} in this PDF's fonts` : "", full ? `skipped ${full}: a file can hold ${MAX_EDITS} edits` : ""].filter(Boolean).join("; ");
     if (!n) { toast(`Nothing replaced${why ? ", " + why : ""}`); return; }
@@ -124760,7 +124813,7 @@ function pdrAsk(pages, q, prev, max){
   // Fonts: a file, or (Chrome and Edge on a computer) one installed on this computer
   function fontsPanel(){
     const list = myFonts(), local = typeof window.queryLocalFonts === "function";
-    panel(`${panelHead("Your Fonts", "Fonts you add stay on this device. Only use fonts you're allowed to use: a font whose licence doesn't allow embedding can't be added.")}
+    panel(`${panelHead("Your Fonts", "Fonts you add stay on this device. Only use fonts you're allowed to use: a font whose license doesn't allow embedding can't be added.")}
       <div class="pde-pb">
         <div class="row-actions"><label class="btn small">${ico(IC.plus)}Add a Font File<input type="file" id="pdeFontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" class="sr"></label>
           ${local ? `<button type="button" class="btn small" data-act="pde-font-local">Fonts on This Computer…</button>` : ""}</div>
@@ -125431,7 +125484,7 @@ function pdrAsk(pages, q, prev, max){
       : e && e.k === "i" ? "Drag to move, the corner to resize"
       : drag ? `Drag on the page to draw ${drag[1] === "Arrow" ? "an arrow" : "a " + drag[1].toLowerCase()}`
       : E.tool === "mark" && !e ? `${T} to add a ✓, ✗ or dot; drag for a box, circle, line or arrow`
-      : !n && !e && E.tool === "text" && !hinted ? `${T} any text to change it` : "";
+      : !e && E.tool === "text" && (tap ? !n && !hinted : true) ? `${T} any text to change it` : "";
   }
   function barHtml(){
     E.longer = longer(selected());
@@ -125455,7 +125508,7 @@ function pdrAsk(pages, q, prev, max){
         <span class="pde-size"><button type="button" class="icon-btn" data-act="pde-size" data-id="-1" aria-label="Smaller text">${ico('<path d="M5 12h14"/>')}</button><input id="pdeSize" type="text" inputmode="decimal" value="${e && e.fs ? Math.round(e.fs * 10) / 10 : ""}" aria-label="Text size in points"><button type="button" class="icon-btn" data-act="pde-size" data-id="1" aria-label="Bigger text">${ico(IC.plus)}</button></span>
         <button type="button" class="icon-btn pde-b" data-act="pde-b" aria-pressed="${!!(e && e.b)}" aria-label="Bold"><b>B</b></button><button type="button" class="icon-btn pde-i" data-act="pde-i" aria-pressed="${!!(e && e.i)}" aria-label="Italic"><i>I</i></button>
         <span class="pde-cols">${COLORS.map(([hex, name]) => `<button type="button" class="pde-col" data-act="pde-color" data-id="${hex}" style="--c:${hex}" aria-label="${name}" aria-pressed="${!!(e && (e.c || "").toLowerCase() === hex)}"></button>`).join("")}<label class="pde-col pde-any" style="--c:${esc((e && e.c) || "#000000")}" title="Any color"><span class="sr">Any color</span><input type="color" id="pdeColor" value="${esc((e && /^#[0-9a-f]{6}$/i.test(e.c || "") && e.c) || "#000000")}"></label></span>
-        ${e && e.k === "t" && Math.abs(e.r || 0) < 0.5 ? `<button type="button" class="btn small" data-act="pde-para" title="Edit the whole paragraph, re-wrapping its lines">${ico(IC.para)}Edit Paragraph</button>` : ""}${e && e.k === "p" && !mine().some(x => x.id === e.id) ? `<button type="button" class="btn small" data-act="pde-line" title="Change a single line instead of the paragraph">${ico(IC.text)}Edit One Line</button>` : ""}
+        ${e && e.k === "t" && Math.abs(e.r || 0) < 0.5 ? `<button type="button" class="btn small" data-act="pde-para" title="Edit the whole paragraph, re-wrapping its lines">${ico(IC.para)}Edit Paragraph</button>` : ""}${e && e.k === "p" && !mine().some(x => x.id === e.id) && pdeTidy(e.t) === pdeTidy(e.old) ? `<button type="button" class="btn small" data-act="pde-line" title="Change a single line instead of the paragraph">${ico(IC.text)}Edit One Line</button>` : ""}
         ${e && e.k === "p" ? `<span class="pde-al" role="group" aria-label="Alignment"><button type="button" class="btn small" data-act="pde-al" data-id="l" aria-pressed="${e.al !== "j"}">Left</button><button type="button" class="btn small" data-act="pde-al" data-id="j" aria-pressed="${e.al === "j"}">Justified</button></span>${longer(e) ? `<button type="button" class="btn small" data-act="pde-fit" title="Make the text a little smaller, so it takes as many lines as it did">${ico(IC.fit)}Shrink to Fit</button>` : ""}` : ""}
       </span>${marks}${find}${E.tool === "stamp" ? `<span class="pde-chips" role="group" aria-label="Stamp">${STAMPS.map(t => `<button type="button" class="btn small" data-act="pde-stamp-t" data-id="${t}" aria-pressed="${(E.stamp || {t: "Draft"}).t === t}">${t}</button>`).join("")}<input type="text" id="pdeStampOwn" maxlength="24" placeholder="Your own" value="${esc(STAMPS.includes((E.stamp || {}).t) ? "" : (E.stamp || {}).t || "")}" aria-label="Your own stamp text" style="width:8em">
         <span class="pde-cols">${STAMP_COLS.map(([c, nm]) => `<button type="button" class="pde-col" data-act="pde-stamp-c" data-id="${c}" style="--c:${c}" aria-label="${nm}" aria-pressed="${((E.stamp || {}).c || "#c0262d") === c}"></button>`).join("")}</span><label class="pde-chk"><input type="checkbox" id="pdeStampDate"${(E.stamp || {date: true}).date !== false ? " checked" : ""}> With today's date</label></span>` : ""}${E.tool === "field" && !(e && e.k === "q") ? `<span class="pde-chips"><select id="pdeFieldKind" aria-label="Kind of field to draw">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${(E.fieldKind || "text") === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="btn small" data-act="pde-tool" data-id="fields">Find Blanks…</button></span>` : ""}${e && e.k === "q" ? `<span class="pde-chips" role="group" aria-label="Field"><input type="text" id="pdeFieldName" maxlength="60" value="${esc(e.name || "")}" aria-label="Field name" placeholder="Field name" style="width:9em"><select id="pdeFieldFt" aria-label="Kind of field">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${e.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select></span>` : ""}${E.picSel || (e && e.k === "x") ? `<span class="pde-chips">${pickedSb() ? `<b class="mini">Saved Mark</b>` : `<b class="mini">Picture</b><label class="btn small">Replace…<input type="file" id="pdePicFile" accept="image/png,image/jpeg,image/webp" class="sr"></label>`}${E.picSel ? `<button type="button" class="btn small" data-act="pde-pic-del">Take Out</button>` : ""}</span>` : ""}${picked().length > 1 ? `<span class="pde-chips" role="group" aria-label="Align">${[["l", "Left"], ["c", "Centers"], ["r", "Right"], ["t", "Tops"], ["m", "Middles"], ["b", "Bottoms"], ["h", "Spread Across"], ["v", "Spread Down"]].map(([k, nm]) => `<button type="button" class="btn small" data-act="pde-align" data-id="${k}">${nm}</button>`).join("")}</span>` : ""}${E.tool === "fill" ? `<span class="pde-chips" role="group" aria-label="Quick Fill">${fillChips().map(([k, label, v]) => `<button type="button" class="btn small" data-act="pde-chip" data-id="${k}"${v ? ` title="${esc(v)}"` : " disabled"}>${label}</button>`).join("")}<button type="button" class="link-btn" data-act="pde-me">Your Details…</button>${E.hasTx ? `<button type="button" class="btn small" data-act="pde-fill-fields">Fill Matching Fields</button>` : ""}</span>` : ""}
@@ -125835,7 +125888,7 @@ function pdrAsk(pages, q, prev, max){
         const wrap = el.closest(".pdr-split"), open = wrap.querySelector(".pdr-dlmenu");
         if (open) { open.remove(); el.setAttribute("aria-expanded", "false"); break; }
         const free = P.locked() && freeEdit((R() || {}).fid) !== "open", tag = free ? " " + PRO_BADGE : "", f0 = fileOf(), toc = $("#pdeTocBtn");
-        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${P.locked() ? " " + PRO_BADGE : ""}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
+        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-print">${ico(IC.print)}<span><b>Print…</b><span class="mini">All of it or some pages, with your edits</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${P.locked() ? " " + PRO_BADGE : ""}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
         placeMenu(wrap.querySelector(".pdr-dlmenu"), wrap);
         el.setAttribute("aria-expanded", "true"); setTimeout(() => { const m = wrap.querySelector(".pdr-dlmenu .pde-mi"); if (m) m.focus({preventScroll: true}); }, 20); break;
       }
@@ -125855,10 +125908,12 @@ function pdrAsk(pages, q, prev, max){
       case "pde-al": restyle({al: id}, "Paragraph alignment changed"); break;
       case "pde-fit": shrinkToFit(); break;
       case "pde-para": toParagraph(selected()); break;
-      case "pde-line": { const p = E.ed && E.ed.e; if (E.ed) { E.ed = null; } E.lineOnly = true; E.sel = null; if (p) paint(p.p); bar(); toast(`${tapWord()} the line you want to change`); break; }
+      case "pde-line": { const p = E.ed && E.ed.e; if (E.ed && E.ed.el && pdeTidy(textOf(E.ed.el)) !== pdeTidy(p.old)) { commit(); break; } if (E.ed) { E.ed = null; } E.lineOnly = true; E.sel = null; if (p) paint(p.p); bar(); toast(`${tapWord()} the line you want to change`); break; }
       case "pde-del": if (S.sel) remove(S.sel); break;
       case "pde-dl": if (S.ed) commit(); downloadPanel(); break;
       case "pde-dl-go": downloadGo(); break;
+      case "pde-print": if (S.ed) commit(); printPanel(); break;
+      case "pde-print-go": printGo(); break;
       case "pde-me": meOpen(); break;
       case "pde-me-save": lsSet(K_ME, {name: ($("#pdeMeName").value || "").trim().slice(0, 80), id: ($("#pdeMeId").value || "").trim().slice(0, 40), cls: ($("#pdeMeCls").value || "").trim().slice(0, 80)}); { const back = S.meBack; S.meBack = null; if (back) back(true); else closePanel(); bar(); toast("Details saved on this device"); } break;
       case "pde-chip": { const c = fillChips().find(x => x[0] === id); if (c && c[2]) { S.place = {text: c[2]}; S.sel = null; repaint(); bar(); } break; }
@@ -125890,7 +125945,7 @@ function pdrAsk(pages, q, prev, max){
       case "pde-hist-go": { if (S.ed) { commit(); if (S.ed) break; } const H = S.hist, k = Number(id), target = H && (k < 0 ? H.undo[0] && {after: H.undo[0].before} : H.undo[k]); if (!target) break; while (H.undo.length - 1 > k) H.redo.push(H.undo.pop()); S.histMute = true; try { save(clone(target.after), null); } finally { S.histMute = false; } historyPanel(); break; }
       case "pde-align": align(id); break;
       case "pde-stamp-t": S.stamp = Object.assign({date: true, c: "#c0262d"}, S.stamp, {t: id}); bar(); break;
-      case "pde-stamp-c": { S.stamp = Object.assign({t: "Draft", date: true}, S.stamp, {c: id}); const e = selected(); if (e && e.k === "k") restyle({c: id}, "Stamp colour changed"); else bar(); break; }
+      case "pde-stamp-c": { S.stamp = Object.assign({t: "Draft", date: true}, S.stamp, {c: id}); const e = selected(); if (e && e.k === "k") restyle({c: id}, "Stamp color changed"); else bar(); break; }
       case "pde-wm-rm": S.wmDraft = undefined; save(mine().filter(e => e.k !== "m"), "Watermark removed"); closePanel(); break;
       case "pde-wm-done": wmDone(); break;
       case "pde-link-add": linkAdd(); break;
@@ -126335,6 +126390,59 @@ function pdrAsk(pages, q, prev, max){
       const off = pwMode && (k === "pw" || k === "limits") ? `<p class="mini" style="margin:0 0 6px">This PDF already has ${k === "pw" ? "a password" : "limits its owner set"}. The copy gets the one you type here instead.</p><button type="button" class="btn small" data-act="pde-unlock-save">${k === "pw" ? "Save a Version Without a Password" : "Save a Version Without Limits"}</button>` : "";
       b.innerHTML = off || (k === "must" ? `<p class="mini" style="margin:0">Its owner's limits${un.open && !pwMode ? " and its password" : ""} stay on the copy.</p>` : `<label class="pde-chk"><input type="checkbox" id="pdeDlKeep" checked> ${k === "pw" ? "Keep its password" : "Keep its owner's limits"}</label>`);
     }, () => {});
+  }
+  /* Print: the pages as they look here, with edits and (if you like) markup, drawn sharp and given to the browser's print window */
+  const IN_APP = () => typeof nativeShell === "function" && nativeShell();
+  function printPanel(){
+    const r = R(), n = r && r.doc ? r.doc.numPages : 0; if (!n || !E) return;
+    const marks = hasMarks(), app = IN_APP(), pref = lsGet("studyboard:pdePr") || {}, cur = Math.min(n, r.cur || 1), one = (v, t, on) => `<label class="pde-chk"><input type="radio" name="pdePr" value="${v}"${on ? " checked" : ""}> ${t}</label>`;
+    panel(`${panelHead("Print", app ? "Your device's share list opens next. Choose Print there." : "")}
+      <div class="pde-pb">
+        ${n > 1 && !app ? `<fieldset class="pde-pr"><legend class="lh">Pages</legend>${one("all", `All ${n} pages`, true)}${one("cur", `This page (${cur})`)}<span class="pde-pr-some">${one("some", "Only these")}<input type="text" id="pdePrSome" placeholder="1-3, 5" aria-label="Pages to print" autocomplete="off"></span></fieldset>` : ""}
+        ${marks ? `<label class="pde-chk"><input type="checkbox" id="pdePrMarks"${pref.marks !== false ? " checked" : ""}> Include my highlights, comments and handwriting</label>` : ""}
+        ${!n || app || marks || n > 1 ? "" : `<p class="mini" style="margin:0">1 page${mine().length ? ", with your edits" : ""}.</p>`}
+        <p class="mini bad" id="pdePrMsg" aria-live="polite"></p>
+      </div>
+      <div class="pde-pf"><span class="spacer"></span><button type="button" class="btn" data-act="pde-panel-close">Cancel</button><button type="button" class="btn primary" data-act="pde-print-go">${ico(IC.print)}Print</button></div>`, "fonts");
+    const t = $("#pdePrSome"); if (t) { t.addEventListener("focus", () => { const x = dlg.querySelector('input[name="pdePr"][value="some"]'); if (x) x.checked = true; }); t.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); printGo(); } }); }
+    setTimeout(() => { const b = dlg.querySelector('[data-act="pde-print-go"]'); if (b) b.focus({preventScroll: true}); }, 40);
+  }
+  let prUrls = [];
+  const prFree = () => { prUrls.forEach(u => URL.revokeObjectURL(u)); prUrls = []; const b = document.getElementById("sbPrint"); if (b && b.querySelector(".pp-sheet")) b.innerHTML = ""; };
+  async function printGo(){
+    const S = E, r = R(), pk = dlg.querySelector('input[name="pdePr"]:checked'), way = pk ? pk.value : "all"; if (!S || busy || !r || !r.doc) return;
+    const n = r.doc.numPages, want = way === "cur" ? [Math.min(n, r.cur || 1)] : way === "some" ? (String($("#pdePrSome").value).trim() ? SBPDFT.pages($("#pdePrSome").value, n) : []) : Array.from({length: n}, (_, i) => i + 1);
+    if (!want.length) { $("#pdePrMsg").textContent = `Type the pages to print, like 1-3, 5. This PDF has ${n}.`; $("#pdePrSome").focus(); return; }
+    const marks = !!($("#pdePrMarks") && $("#pdePrMarks").checked); if ($("#pdePrMarks")) lsSet("studyboard:pdePr", {marks});
+    let un; try { un = await lockOf(S); } catch (err) { un = null; } if (E !== S) return;
+    if (un && !un.none && !un.full && !un.may.print && !un.may.all) { $("#pdePrMsg").textContent = "This PDF's owner doesn't allow printing it."; return; }
+    if (!(await rdPending()) || E !== S) return;
+    closePanel(); busy = true; if (S.on) bar(); let own = null;
+    try {
+      toast("Getting the pages ready…");
+      const list = mine(), f = fileOf(); let bytes = null;
+      if (list.length || (marks && hasMarks())) { const L = await loadLib(); bytes = (await pdeBake(L, un && !un.none ? un.bytes : await P.readerBytes(), list.map(e => Object.assign({}, e)), await bakeOpts(list, marks))).bytes; }
+      if (IN_APP()) { await deliver(bytes || await P.readerBytes(), shownName(f).replace(/(\.pdf)?$/i, ".pdf")); return; }
+      if (bytes) own = await window.pdfjsLib.getDocument({data: bytes, ...PDF_OPTS}).promise;
+      prFree(); const doc = own || r.doc, dpi = want.length <= 20 ? 300 : want.length <= 80 ? 200 : 150, cv = document.createElement("canvas"), cx = cv.getContext("2d"), html = []; let first = null;
+      for (const [i, k] of want.entries()) {
+        if (i && i % 5 === 0) toast(`Getting page ${i + 1} of ${want.length} ready…`);
+        const page = await doc.getPage(k); if (E !== S) return;
+        let v = page.getViewport({scale: 1}); if (!first) first = {w: v.width, h: v.height};
+        // a page lying the other way from the first is turned to fit the same paper
+        const turn = (v.width > v.height) !== (first.w > first.h) && Math.abs(v.width - v.height) > 20 ? 90 : 0;
+        const s0 = Math.min(dpi / 72, 6000 / Math.max(v.width, v.height), Math.sqrt(16e6 / (v.width * v.height))); v = page.getViewport({scale: s0, rotation: (page.rotate + turn) % 360});
+        cv.width = Math.round(v.width); cv.height = Math.round(v.height); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+        await page.render({canvasContext: cx, viewport: v, intent: "print"}).promise; if (E !== S) return;
+        const b = await new Promise(res => cv.toBlob(res, "image/jpeg", 0.94)); if (!b) throw new Error("This device ran out of memory making the pages. Print fewer pages at once.");
+        const u = URL.createObjectURL(b); prUrls.push(u); html.push(`<div class="pp-sheet"><img src="${u}" alt="Page ${k}"></div>`);
+      }
+      cv.width = cv.height = 0;
+      const near = (a, b) => Math.abs(a - b) < 9, sm = Math.min(first.w, first.h), lg = Math.max(first.w, first.h), a4 = near(sm, 595.3) && near(lg, 841.9), way2 = first.w > first.h ? " landscape" : "";
+      toastHide();
+      await P.printRaw(html.join(""), a4 ? "a4" : "letter", true, {keep: true, name: shownName(f).replace(/\.pdf$/i, ""), page: `size:${a4 ? "A4" + way2 : near(sm, 612) && near(lg, 792) ? "letter" + way2 : `${first.w.toFixed(1)}pt ${first.h.toFixed(1)}pt`};margin:0`});
+    } catch (err) { toast((err && err.message) || "Couldn't get it ready to print. Try again."); }
+    finally { busy = false; if (own) own.destroy(); if (E) bar(); }
   }
   // a version of a locked PDF without its lock (only for whoever has the password that allows it)
   async function unlockSave(){
@@ -127128,7 +127236,7 @@ function pdrAsk(pages, q, prev, max){
   /* Stamps, a watermark, links, fillable fields, the PDF's own pictures */
   const STAMPS = ["Draft", "Final", "Graded", "Reviewed", "Completed", "Late", "Approved", "Confidential"];
   const STAMP_COLS = [["#c0262d", "Red"], ["#1f3a93", "Blue"], ["#1d7a3a", "Green"]];
-  const FIELD_KINDS = [["text", "Text field"], ["multi", "Several lines"], ["check", "Tick box"]];
+  const FIELD_KINDS = [["text", "Text field"], ["multi", "Several lines"], ["check", "Checkbox"]];
   function stampText(){ const st = E.stamp || {t: "Draft", date: true}; return String(st.t || "Draft").toUpperCase().slice(0, 24) + (st.date ? "\n" + todayText() : ""); }
   const wmEdit = () => mine().find(e => e.k === "m");
   // what the pages show: the watermark being made (only kept with Done), or the one already added
@@ -127291,7 +127399,7 @@ function pdrAsk(pages, q, prev, max){
   }
   async function fieldsPanel(){
     const r = R(); if (!r || !r.doc) return;
-    panel(`${panelHead("Make Fillable", "Finds the blank lines, boxes and tick boxes on a flat worksheet and turns them into fields you can type into. Check the list, then Add. You can also draw fields yourself.")}
+    panel(`${panelHead("Make Fillable", "Finds the blank lines, boxes and checkboxes on a flat worksheet and turns them into fields you can type into. Check the list, then Add. You can also draw fields yourself.")}
       <div class="pde-pb"><p class="mini" id="pdeFdMsg"><span class="ai-spin" aria-hidden="true"></span> Looking for blanks…</p><ol class="pde-fdlist" id="pdeFdList"></ol></div>
       <div class="pde-pf"><button type="button" class="btn small" data-act="pde-fd-draw">Draw a Field Instead</button><span class="spacer"></span><button type="button" class="btn" data-act="pde-panel-close">Cancel</button><button type="button" class="btn primary" data-act="pde-fd-add" disabled>Add Fields</button></div>`, "fonts");
     try {
@@ -127307,7 +127415,7 @@ function pdrAsk(pages, q, prev, max){
       E.found = found;
       const msg = $("#pdeFdMsg"), ul = $("#pdeFdList"), go = dlg.querySelector('[data-act="pde-fd-add"]'); if (!msg) return;
       msg.textContent = found.length ? `Found ${found.length} place${found.length === 1 ? "" : "s"} to fill in${r.doc.numPages > max ? ` on the first ${max} pages` : ""}. Untick any that aren't blanks.` : "No blank lines, boxes or tick boxes found. Use Draw a Field Instead.";
-      ul.innerHTML = found.map((c, k) => `<li><label class="pde-chk"><input type="checkbox" data-fd="${k}" checked></label><input type="text" data-fdn="${k}" value="${esc(c.name)}" maxlength="60" aria-label="Field name"><select data-fdt="${k}" aria-label="Kind">${[["text", "Text"], ["multi", "Box (several lines)"], ["check", "Tick box"]].map(([v, nm]) => `<option value="${v}"${c.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="link-btn" data-act="pde-fd-show" data-id="${k}">Page ${c.p}</button></li>`).join("");
+      ul.innerHTML = found.map((c, k) => `<li><label class="pde-chk"><input type="checkbox" data-fd="${k}" checked></label><input type="text" data-fdn="${k}" value="${esc(c.name)}" maxlength="60" aria-label="Field name"><select data-fdt="${k}" aria-label="Kind">${[["text", "Text"], ["multi", "Box (several lines)"], ["check", "Checkbox"]].map(([v, nm]) => `<option value="${v}"${c.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="link-btn" data-act="pde-fd-show" data-id="${k}">Page ${c.p}</button></li>`).join("");
       if (go) go.disabled = !found.length;
       repaint();
     } catch (err) { const msg = $("#pdeFdMsg"); if (msg) msg.textContent = (err && err.message) || "Couldn't look for blanks."; }
@@ -127827,7 +127935,7 @@ function pdrAsk(pages, q, prev, max){
       if (!S.tocChecked) { S.tocChecked = true; const r = R(); if (r && r.doc) r.doc.getOutline().then(o => { const b = $("#pdeTocBtn"); if (b && (o && o.length || mine().some(e => e.k === "o"))) b.hidden = false; }).catch(() => {}); }
       if (n === 1 || !S.barDone) { S.barDone = true; bar(); }
     },
-    readerClose(){ if (E && E.ed) commit(true); if (SAY.on) sayStop(); shapesGone(E); E = null; },
+    readerClose(){ if (!document.body.classList.contains("sb-printing")) prFree(); if (E && E.ed) commit(true); if (SAY.on) sayStop(); shapesGone(E); E = null; },
     // the reading tools: Read Aloud, the PDF's own contents (when it has them) and Find. Comparing versions is a PDF Tool
     readerTools(free){
       return `<button type="button" class="btn small pde-rt" data-act="pde-say" id="pdeSayBtn" title="Hear this reading, a sentence at a time">${ico(IC.speak)}<span class="pde-lbl">Read Aloud</span>${free ? PRO_BADGE : ""}</button><button type="button" class="btn small pde-rt" data-act="pde-toc" id="pdeTocBtn" title="Contents" hidden>${ico(IC.toc)}<span class="pde-lbl">Contents</span></button><button type="button" class="btn small pde-rt" data-act="pde-rfind" id="pdeFindBtn" title="Find (${/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "") ? "⌘" : "Ctrl+"}F)" aria-pressed="false">${ico(IC.find)}<span class="pde-lbl">Find</span></button>`;
@@ -127973,6 +128081,10 @@ html[data-mo-static] .pde-bar.pde-in,html[data-mo-static] .pde-menu.pde-pop,html
 .pde-find input[type=search],.pde-find input[type=text]{width:11em;padding:5px 8px}
 .pde-chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem}
 .pde-chk[hidden]{display:none}
+.pde-pr{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+.pde-pr legend{padding:0;margin-bottom:6px}
+.pde-pr-some{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pde-pr-some input[type=text]{width:9em;padding:6px 9px}
 .pde-radios .pde-chk:has(> input:disabled){opacity:.45;cursor:not-allowed}
 .pde-st-more{margin:0}
 .pde-st-stuck{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,var(--surface))}
@@ -129929,6 +130041,7 @@ function reviewMemoryStore(){
     return true;
   });
   SBPDFT = window.SBPDFT = {
+    pages: (t, n) => pageList(t, n),
     filesBtns: () => inPreview() ? "" : `<button type="button" class="btn small" data-act="pdt-tools">${tIco(T_TOOLS)}PDF Tools${P.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>`,
     convert: () => { if (lib()) convertOpen(); },
     review: {on: REVIEW_ON, norm: reviewNorm, merge: reviewMerge, can: reviewCan, key: reviewKey, memoryStore: reviewMemoryStore}
