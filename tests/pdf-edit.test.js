@@ -6,6 +6,7 @@ const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
 const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind, pdeStripPage, pdeSweep");
 const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace, pdeTextOf, pdeFontkit, pdeNeeds, pdeCantDraw, PDE_LETTERS, PDE_SIGNS, pdeKit, pdeSweep");
+const E2 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeParaAt");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens, pdtReadDocx");
 const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
@@ -615,6 +616,36 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     const r = await E.pdeBake(L, await d.save(), [{id: "i", p: 1, k: "p", o: [72, 700], r: 0, lines: [ln(L1, 700), ln(L2, 685)], W, lh: 15, al: "j", fs: 12, s0: 12, f: "h", b: 0, i: 0, c: "#000000", bg: "#ffffff", old: L1 + " " + L2, t}], {fonts: {}, images: {}, annots: []});
     const ops = dec(E.pdePage(L, await L.PDFDocument.load(r.bytes), 1).content), edit = ops.slice(ops.indexOf("/SBEdit")), I = "2015"; // "I" then "t"
     ok(/\] TJ/.test(edit) && / -?[\d.]+ </.test(edit) && edit.replace(/[<>]/g, "").includes(I), "a justified line keeps “It” together when code 32 is a letter: " + (/\[<.*?TJ/.exec(edit) || [""])[0].slice(0, 90));
+  }
+  /* Which lines are one paragraph */
+  {
+    const doc = await L.PDFDocument.create(), times = await doc.embedFont("Times-Roman"), wide = (t, fs) => times.widthOfTextAtSize(t, fs), width = (f, t) => wide(t, 100), view = [0, 0, 612, 792];
+    const it = (t, x, y, o) => Object.assign({str: t, o: [x, y], r: 0, w: wide(t, 12), fs: 12, y0: -2.6, y1: 10.8, fn: "g1", f: "t", b: 0, i: 0, cf: "serif"}, o);
+    // text wrapped to a width, as a word processor does it: each line a piece
+    const flow = (t, x, y, W, o) => { o = Object.assign({lead: 24, ind: 0, fs: 12}, o); const out = []; let cur = "", k = 0; const put = last => { const x0 = x + (k ? 0 : o.ind), w = o.just && !last ? W - (k ? 0 : o.ind) : wide(cur, o.fs); out.push(it(cur, x0, y - k * o.lead, {w, fs: o.fs})); k++; };
+      for (const w of t.split(" ")) { const nx = cur ? cur + " " + w : w; if (cur && wide(nx, o.fs) > W - (k ? 0 : o.ind)) { put(false); cur = w; } else cur = nx; } put(true); return out; };
+    const at = (items, q) => { const i = items.find(x => x.str.includes(q)), p = E2.pdeParaAt(items, i.o, {view, width}); return p; };
+    const A = "It is worth noticing that nobody in the scene speaks for almost a full page. The silence isn\u2019t empty, however, because the narrator fills it with small, precise details about the light. When Marlow describes the water as \u201ca mighty big river,\u201d he is already admitting how small his own plans have become.", B = "Critics have often read this passage as simple nostalgia, but the rhythm of the sentence suggests something less comfortable. Few of them say why, and the ones who do disagree with each other.";
+    const a = flow(A, 72, 600, 464, {ind: 36}), b = flow(B, 72, 600 - a.length * 24, 464, {ind: 36}), head = ["Maria Garcia", "Professor Lee", "ENG 102"].map((t, k) => it(t, 72, 720 - k * 24)), essay = [...head, ...a, ...b];
+    ok(a.some(l => /\.$/.test(l.str) && l !== a[a.length - 1]) && essay.filter(l => a.includes(l)).every(l => at(essay, l.str).t === A), "a paragraph goes on past a line that happens to end with a period a little short of the edge");
+    ok(b.every(l => at(essay, l.str).t === B) && at(essay, B.slice(0, 12)).ind === 36, "the next one, from any of its lines, with its first line's indent");
+    ok(head.every(h => at(essay, h.str) === null), "a name, a teacher and a class on lines of their own stay three lines");
+    const two = flow("The silence is not empty at all, because the narrator fills it with small and precise details about the light and the water.", 72, 300, 468); ok(two.length === 2 && at([...a, ...two], "The silence is not").al === "l", "two lines of left-aligned text aren't taken for justified");
+    const jj = flow(A, 72, 600, 468, {just: 1}), j2 = flow("The silence is not empty at all, because the narrator fills it with small and precise details about the light and the water.", 72, 400, 468, {just: 1}); ok(at([...jj, ...j2], "The silence is not").al === "j" && at(jj, "It is worth").al === "j", "two lines of a justified page are");
+    // two justified columns a letter's width apart, their lines at the same heights
+    const c1 = flow(A, 72, 700, 229, {just: 1, lead: 12, fs: 10}), c2 = flow(B + " " + A, 311, 700, 229, {just: 1, lead: 12, fs: 10}), cols = [...c1, ...c2].map(x => Object.assign(x, {y0: -2.2, y1: 9}));
+    ok(c1.every(l => at(cols, l.str).t === A) && at(cols, c2[3].str).t === B + " " + A, "the next column of a paper, right beside it, isn't mixed in");
+    const joined = E.pdeJoinRuns(cols.flatMap(l => { const w = l.str.split(" "), h = Math.ceil(w.length / 2), t1 = w.slice(0, h).join(" ") + " "; return [Object.assign({}, l, {str: t1, w: l.w / 2}), Object.assign({}, l, {str: w.slice(h).join(" "), o: [l.o[0] + l.w / 2, l.o[1]], w: l.w / 2})]; }));
+    ok(joined.length === cols.length && !joined.some(l => l.w > 230), "nor are two columns' lines joined into one piece of text");
+    // a table: a column of numbers, a column of wrapped cells
+    const tbl = [["12.6", "Costs of production in", "the short run"], ["12.4", "Elasticity"], ["3.9", "Consumer choice and", "curves of every kind"], ["8.1", "Monopoly"]]; let y = 500; const cells = []; tbl.forEach(r => { cells.push(it(r[0], 100, y)); r.slice(1).forEach((t, k) => cells.push(it(t, 200, y - k * 13.8))); y -= (r.length - 1) * 13.8; });
+    ok(["12.6", "12.4", "3.9", "Elasticity", "Monopoly"].every(q => at(cells, q) === null) && at(cells, "Costs of").t === "Costs of production in the short run", "a table's cells stay apart, and a wrapped cell is one text");
+    const list = [...flow("1. Weigh the sample twice and write both of the numbers down in the table on the back of this sheet, in grams.", 72, 500, 468, {lead: 14}), ...flow("2. Add the buffer and wait for ten minutes until it is clear, then close the lid and turn the tube over three times.", 72, 472, 468, {lead: 14})];
+    ok(at(list, "1. Weigh").lines.length === 2 && at(list, "2. Add").lines.length === 2, "each item of a numbered list is its own paragraph");
+    const wc = ["Cameron, Ardis. Radicals of the Worst Sort: Laboring Women in Lawrence, Massachusetts, 1860-1912. University of Illinois Press, 1993.", "Cole, Donald B. Immigrant City: Lawrence, Massachusetts, 1845-1921. University of North Carolina Press, 1963, first edition."]; let wy = 500; const cited = wc.flatMap(t => { const f = flow(t, 108, wy, 432, {ind: -36}); wy -= f.length * 24; return f; });
+    ok(wc.every(t => at(cited, t.slice(0, 14)).t === t && at(cited, t.slice(0, 14)).ind === -36), "works-cited entries keep to themselves, with their hanging indent");
+    const wk = [it("Week 1: Cells and membranes. Read chapter one.", 72, 600), it("Week 2: Energy and enzymes. Hall B lab.", 72, 570), ...flow("Safety comes first in every lab session this term. Students must wear goggles and closed shoes at all times.", 72, 500, 250, {lead: 14})];
+    ok(at(wk, "Week 1") === null && at(wk, "Safety").lines.length === 3, "two short lines spaced apart aren't a paragraph");
   }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error("FAIL:", e && e.stack || e); process.exit(1); });

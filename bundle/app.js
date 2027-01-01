@@ -122171,12 +122171,24 @@ function pdeChapterEnds(entries, nPages, top){
   });
 }
 
+/* Whether the gap from a to b on a line at y is the space between two columns of text, however narrow: lines above and below start
+   right where the gap ends, and next to none run across it. items: the page's pieces of text */
+function pdeGutter(items){
+  return (a, b, y, fs) => {
+    if (b - a < fs * 0.55) return false;
+    const m = (a + b) / 2, near = items.filter(i => Math.abs(i.o[1] - y) < fs * 16 && String(i.str).trim());
+    // (or, when the next column is only a line or two long, a justified column's lines all end where it starts)
+    const at = f => new Set(near.filter(f).map(i => Math.round(i.o[1]))).size, left = Math.max(at(i => Math.abs(i.o[0] - b) < 1.5), at(i => Math.abs(i.o[0] + i.w - a) < 0.8) - 2);
+    return left >= 4 && near.filter(i => i.o[0] < m && i.o[0] + i.w > m).length * (b - a < fs * 0.95 ? 5 : 2) <= left;
+  };
+}
 /* PDF.js often gives one line of a PDF back in pieces ("US$40." and "05", or a word per piece), so a click picked only a piece. Pieces are
    joined into one when they're the same line: the same direction and baseline, the same size and the same face (font, bold, italic),
    and no more than a wide word gap between them (the same font, not only the same look: a bold or italic word can't be told by its name). Columns, table cells, tab stops, superscripts and a bold or italic word stay apart.
    items: {str, o, r, w, fs, y0, y1, fn, f, b, i, cf}; their order (the PDF's reading order) is kept, each run where its first piece was */
 function pdeJoinRuns(items){
   if (!Array.isArray(items) || items.length < 2) return items;
+  const gutter = pdeGutter(items);
   const a = items.map((it, k) => { const t = (it.r || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return {it, k, along: it.o[0] * c + it.o[1] * s, perp: -it.o[0] * s + it.o[1] * c}; });
   const same = (x, y) => Math.abs((x.it.r || 0) - (y.it.r || 0)) < 0.5 && Math.abs(x.perp - y.perp) < Math.min(x.it.fs, y.it.fs) * 0.2
     && Math.abs(x.it.fs - y.it.fs) <= Math.max(x.it.fs, y.it.fs) * 0.08 && x.it.b === y.it.b && x.it.i === y.it.i && x.it.f === y.it.f && x.it.fn === y.it.fn;   // the very same font: a bold label or an italic word has its own
@@ -122190,7 +122202,7 @@ function pdeJoinRuns(items){
     for (const x of l) {
       const fs = x.it.fs, gap = cur ? x.along - cur.end : 0;
       // joined when they touch or overlap a little, or sit a word space apart (a stretched, justified space included)
-      if (cur && gap > -fs * 0.3 && gap < fs * 0.75) {
+      if (cur && gap > -fs * 0.3 && gap < fs * 0.75 && !(Math.abs(x.it.r || 0) < 0.5 && gutter(cur.end, x.along, x.it.o[1], fs))) {
         const tail = cur.parts[cur.parts.length - 1].it.str, space = gap > fs * 0.12 && !/\s$/.test(tail) && !/^\s/.test(x.it.str);
         cur.parts.push(x); cur.str += (space ? " " : "") + x.it.str; cur.end = Math.max(cur.end, x.along + x.it.w);
       } else { cur = {parts: [x], str: x.it.str, start: x.along, end: x.along + x.it.w}; runs.push(cur); }
@@ -122201,6 +122213,137 @@ function pdeJoinRuns(items){
     if (g.parts.length === 1) return Object.assign({k: g.parts[0].k}, first);
     return Object.assign({}, first, {k: Math.min(...g.parts.map(x => x.k)), str: g.str, w: g.end - g.start, y0: Math.min(...g.parts.map(x => x.it.y0)), y1: Math.max(...g.parts.map(x => x.it.y1))});
   }).sort((x, y) => x.k - y.k).map(x => { const o = Object.assign({}, x); delete o.k; return o; });
+}
+
+/* The paragraph a line belongs to: the lines around it that were written as one piece of text and wrapped.
+   items: the page's pieces of text, as pageInfo gives them; o: where the line starts; opt.view: the page's box; opt.width(font, text):
+   how wide text is in a CSS font (any size: only shares of a line are taken). null: the line is on its own.
+   A line went on to the next one when that line's first word wouldn't have fit after it. Kept out: the next column of a paper, the cells
+   of a table, a block of short lines (a name, an address), and the next item of a list */
+const PDE_ITEM = /^(?:[\u2022\u2023\u25e6\u2043\u2219\u25aa\u25ab\u25cf\u25cb\u25a0\u25a1\u2013\u2014*\u2713\u2714\u27a2\uf0b7\uf0a7]|-)(?=\s|$)/, PDE_NUM = /^\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{2,5})[.)](?=\s|$)/;
+function pdeParaLines(items){
+  // pieces at the same height and size, then split where the gap is too wide for a space, or runs down the page between two columns
+  const rows = [], lines = [];
+  items.slice().sort((a, b) => b.o[1] - a.o[1] || a.o[0] - b.o[0]).forEach(it => { const r = rows.find(r => Math.abs(r.y - it.o[1]) < it.fs * 0.3 && Math.abs(r.fs - it.fs) < it.fs * 0.08); if (r) r.items.push(it); else rows.push({y: it.o[1], fs: it.fs, items: [it]}); });
+  const gutter = pdeGutter(items);
+  rows.forEach(r => { let l = null; r.items.sort((a, b) => a.o[0] - b.o[0]).forEach(it => {
+    if (l && it.o[0] <= l.x1 + it.fs * 1.2 && !gutter(l.x1, it.o[0], r.y, it.fs)) { l.items.push(it); l.x1 = Math.max(l.x1, it.o[0] + it.w); }
+    else lines.push(l = {o: [it.o[0], it.o[1]], fs: it.fs, fn: it.fn, items: [it], x0: it.o[0], x1: it.o[0] + it.w});
+  }); });
+  lines.forEach(l => {
+    l.w = l.x1 - l.x0; l.y0 = Math.min(...l.items.map(i => i.y0)); l.y1 = Math.max(...l.items.map(i => i.y1));
+    // its words, piece by piece (a piece is a run in one font), each letter with the piece it came from: a space goes between
+    // two pieces only where there's a gap on the page (the comma after an italic title sits right against it)
+    const chars = [], from = [], put = (ch, it) => { if (ch === " " && (!chars.length || chars[chars.length - 1] === " ")) return; chars.push(ch); from.push(it); };
+    l.items.forEach((it, j) => { const prev = l.items[j - 1], piece = String(it.str).replace(/\s+/g, " "); if (j && it.o[0] - (prev.o[0] + prev.w) > it.fs * 0.15) put(" ", prev); for (let q = 0; q < piece.length; q++) put(piece[q], it); });
+    while (chars.length && chars[chars.length - 1] === " ") { chars.pop(); from.pop(); }
+    l.str = chars.join(""); l.from = from;
+  });
+  return lines.filter(l => l.str).sort((a, b) => b.o[1] - a.o[1]);
+}
+function pdeParaAt(items, o, opt){
+  const view = opt && opt.view, width = (opt && opt.width) || ((f, t) => t.length);
+  let lines = pdeParaLines(items);
+  const at = d => lines.find(l => Math.abs(l.o[1] - o[1]) < l.fs * 0.3 && o[0] >= l.x0 - d * l.fs && o[0] <= l.x1 + d * l.fs), me = at(0.01) || at(1); if (!me) return null;
+  // a bullet or number set on its own in front of a line isn't a line of the text
+  const mark = l => l !== me && l.str.length < 5 && (PDE_ITEM.test(l.str) || PDE_NUM.test(l.str)) && lines.some(x => x !== l && Math.abs(x.o[1] - l.o[1]) < l.fs * 0.4 && x.x0 >= l.x1 && x.x0 - l.x1 < l.fs * 5);
+  const marks = lines.filter(mark); lines = lines.filter(l => !marks.includes(l));
+  const marked = l => PDE_ITEM.test(l.str) || marks.some(x => Math.abs(x.o[1] - l.o[1]) < l.fs * 0.4 && x.x1 <= l.x0 + 1 && l.x0 - x.x1 < l.fs * 5);
+  // (the same font, or a piece in it: a bullet that starts with bold words goes on in the plain ones)
+  const like = (a, b) => Math.abs(a.fs - b.fs) < a.fs * 0.06 && (a.fn === b.fn || a.items.some(i => i.fn === b.items[0].fn) || b.items.some(i => i.fn === a.items[a.items.length - 1].fn));
+  // the lines above and below this one in its column: each the nearest one that's over or under what there is so far
+  const run = [me]; let X0 = me.x0, X1 = me.x1;
+  for (const dir of [1, -1]) for (;;) {
+    const a = dir > 0 ? run[0] : run[run.length - 1], far = lines.filter(l => !run.includes(l) && (l.o[1] - a.o[1]) * dir > a.fs * 0.5 && (l.o[1] - a.o[1]) * dir < a.fs * 3.2 && Math.min(l.x1, X1) - Math.max(l.x0, X0) > 0);
+    const b = far.filter(l => like(a, l)).sort((x, y) => Math.abs(x.o[1] - a.o[1]) - Math.abs(y.o[1] - a.o[1]))[0];
+    if (!b || Math.abs(b.x0 - a.x0) > a.fs * 4.6) break;
+    // a heading or other text between them ends it (a small raised or lowered mark doesn't)
+    if (far.some(l => l !== b && l.fs > a.fs * 0.8 && !like(a, l) && Math.abs(l.o[1] - a.o[1]) > a.fs * 0.6 && Math.abs(l.o[1] - b.o[1]) > a.fs * 0.6 && (b.o[1] - l.o[1]) * dir > 0)) break;
+    if (dir > 0) run.unshift(b); else run.push(b); X0 = Math.min(X0, b.x0); X1 = Math.max(X1, b.x1);
+  }
+  const k = run.indexOf(me), gapOf = (a, b) => a && b ? a.o[1] - b.o[1] : 0;
+  // a word is measured as a share of its line, in a look-alike of its font (by letter count alone "When" looks a third narrower than it is)
+  const word0 = l => { const it = l.items[0], str = String(it.str).trim(), w = str.split(/\s+/)[0] || "", font = `${it.i ? "italic " : ""}${it.b ? 700 : 400} 100px ${it.cf || "sans-serif"}`; return w === str ? it.w : it.w * Math.max(width(font, w) / (width(font, str) || 1), w.length * 0.9 / Math.max(1, str.length)); };
+  const wrapped = (a, b, edge) => /-$/.test(a.str) || a.x1 + a.fs * 0.2 + word0(b) > edge - a.fs * 0.3;
+  const numbered = l => PDE_NUM.test(l.str), ends = l => /[.:;!?\u2026]["\u201d\u2019')\]]*$/.test(l.str);
+  const beside = l => lines.some(x => x !== l && Math.abs(x.o[1] - l.o[1]) < l.fs * 0.3 && (x.x0 > l.x1 + l.fs * 1.2 || x.x1 < l.x0 - l.fs * 1.2) && x.str.length < 24);
+  const grow = (edge, on) => {
+    let lo = k, hi = k, gap = 0;
+    const fits = (i, first) => {
+      const a = run[i], b = run[i + 1], g = gapOf(a, b); if (!a || !b || g < a.fs * 0.95 || g > a.fs * 3.1) return false;
+      // more room than between the lines on either side: a space between paragraphs
+      const up = gapOf(run[i - 1], a), dn = gapOf(b, run[i + 2]); if ((up && g > up * 1.15) || (dn && g > dn * 1.15) || (gap && Math.abs(g - gap) > gap * 0.15)) return false;
+      if (marked(b) || (numbered(b) && (ends(a) || marked(a) || numbered(a)))) return false;
+      if (!wrapped(a, b, edge) || (on && !/^[\p{Ll}(]/u.test(b.str))) return false;
+      const d = a.x0 - b.x0, c = run[i + 2], z = run[i - 1], t = a.fs * 0.6;
+      // b is set in from a: a hanging indent (a works-cited entry), or a new paragraph's first line? After that one the text goes back out to a's edge
+      if (d < -t && (c ? Math.abs(c.x0 - a.x0) < t && wrapped(b, c, edge) && (ends(a) || !ends(b)) : z && Math.abs(z.x0 - a.x0) < t && wrapped(z, a, edge) && ends(a))) return false;
+      // b starts an entry of its own, with its next lines set in
+      if (Math.abs(d) < t && c && c.x0 - b.x0 > t && c.x0 - b.x0 < a.fs * 4.6 && ends(a) && !ends(b) && wrapped(b, c, edge)) return false;
+      // a row of a table starts at b: a rule is drawn above it, or a short cell stands beside it and nothing beside a
+      if (opt && opt.ruled && opt.ruled(a, b, Math.min(a.x0, b.x0), Math.max(a.x1, b.x1))) return false;
+      if (beside(b) && !beside(a) && !/^\p{Ll}/u.test(b.str)) return false; return (first ? Math.abs(d) < a.fs * 4.6 : Math.abs(d) < a.fs * 0.6) && (gap = gap || g, true);
+    };
+    while (lo > 0 && fits(lo - 1, false)) lo--;
+    // the first line may be indented, or hang out to the left of the rest (a works-cited entry, a bullet)
+    if (lo > 0 && fits(lo - 1, true)) lo--;
+    while (hi < run.length - 1 && fits(hi, hi === lo)) hi++;
+    return run.slice(lo, hi + 1);
+  };
+  // where this column's lines wrap: its widest line here
+  let right = Math.max(...run.map(l => l.x1)), par = grow(right); if (par.length < 2) return null;
+  // short lines, or just two, don't show where lines wrap: the page's other lines from the same left edge do, or its margin, or what's beside them
+  const size = ls => ls.reduce((n, l) => n + l.str.length, 0) / ls.length, few = ls => ls.length < 3 || size(ls) < 32;
+  if (few(par)) {
+    const left = par[1].x0, lowY = par[par.length - 1].o[1] - me.fs * 0.4, topY = par[0].o[1] + me.fs * 0.9, side = Math.min(1e9, ...lines.filter(l => !par.includes(l) && l.x0 > right + me.fs * 0.3 && l.o[1] < topY && l.o[1] > lowY).map(l => l.x0));
+    const peers = lines.filter(l => Math.abs(l.fs - me.fs) < me.fs * 0.06 && l.x1 <= side && (Math.abs(l.x0 - left) < me.fs * 0.6 || Math.abs(l.x0 - par[0].x0) < me.fs * 0.6));
+    let edge = Math.max(...peers.map(l => l.x1), right);
+    if (peers.every(l => par.includes(l)) && side > 1e8 && view) edge = Math.max(right, Math.min(view[2] - (Math.min(left, par[0].x0) - view[0]), Math.max(...lines.map(l => l.x1))));
+    if (edge > right) { right = edge; par = grow(right); if (par.length < 2) return null; }
+    // two sentences one under the other, further apart than this page's lines are inside a paragraph: two lines of their own
+    if (par.length === 2 && ends(par[0]) && !/^[\p{Ll}(]/u.test(par[1].str)) {
+      let lead = 1e9; lines.forEach(a => lines.forEach(b => { const g = a.o[1] - b.o[1]; if (g > a.fs * 0.95 && g < lead && !(par.includes(a) && par.includes(b)) && Math.abs(a.fs - me.fs) < me.fs * 0.06 && like(a, b) && Math.abs(a.x0 - b.x0) < a.fs * 0.6) lead = g; }));
+      if (gapOf(par[0], par[1]) > lead * 1.3) return null;
+    }
+  }
+  // lines of two or three words: a stack of table cells, a name and address. One text only when they read on from each other
+  const wide = s => s.replace(/[\u3000-\u9fff\uac00-\ud7af]/g, "xx").length;
+  if (par.reduce((n, l) => n + l.str.split(/\s+/).length, 0) / par.length < 4 && par.reduce((n, l) => n + wide(l.str), 0) / par.length < 28 && par.slice(1).filter(l => /^[\p{Ll}(]/u.test(l.str)).length < (par.length - 1) * 0.6) { par = grow(right, true); if (par.length < 2) return null; }
+  // centered lines (a title over two lines, a notice) aren't a paragraph: each line is changed on its own and stays centered
+  { const mid = l => (l.x0 + l.x1) / 2, m0 = mid(par[0]); if (par.every(l => Math.abs(mid(l) - m0) < l.fs * 0.3) && par.some(l => Math.abs(l.x0 - par[0].x0) > l.fs * 0.6)) return null; }
+  // the lines' left edge (the second line's: the first may be indented or hang), how far the first line is from it, and the width they wrap to
+  const x = par[1].x0, ind0 = par[0].x0 - x, ind = Math.abs(ind0) < par[0].fs * 0.1 ? 0 : Math.round(ind0 * 100) / 100;
+  let W = Math.max(...par.map(l => l.x1)) - x; const lh = (par[0].o[1] - par[par.length - 1].o[1]) / (par.length - 1);
+  // justified: every line but the last ends at the same right edge (lines of ragged text that happen to be nearly full don't). Of two
+  // lines only the first tells, and it's often just the longer one: the rest of the column has to end at the same edge too
+  const jt = par[0].fs * (par.length > 3 ? 0.25 : 0.1), justified = par.slice(0, -1).every(l => W - (l.x1 - x) < jt) && (par.length > 2 || (() => {
+    const kin = lines.filter(l => like(l, me) && l.x0 < par[0].x1 && l.x1 > par[0].x0), edge = Math.max(...kin.map(l => l.x1)), full = kin.filter(l => edge - l.x1 < l.fs * 4), at = full.filter(l => edge - l.x1 < jt * 2);
+    return edge - par[0].x1 < jt * 2 && at.length > 1 && at.length >= full.length * 0.6;
+  })());
+  // left-aligned lines rarely reach the margin: the column's widest line shows how far they may go
+  if (!justified) { const all = Math.max(...run.filter(l => Math.abs(l.x0 - x) < me.fs * 0.6).map(l => l.x1)) - x; if (all > W && all < W + me.fs * 5) W = all; }
+  let t = "", from = [];
+  par.forEach((l, i) => {
+    if (!i) { t = l.str; from = l.from.slice(); }
+    // a word broken across lines (not a compound such as English-to-German)
+    else if (/[a-z]-$/.test(t) && /^[a-z]/.test(l.str) && !/-/.test(t.split(/\s+/).pop().slice(0, -1)) && !/[a-z]-[a-z]/i.test(l.str.split(/\s+/)[0])) { t = t.slice(0, -1) + l.str; from.pop(); from.push(...l.from); }
+    else if (/[A-Za-z0-9]-$/.test(t) && /^[A-Za-z0-9]/.test(l.str)) { t += l.str; from.push(...l.from); }
+    else { t += " " + l.str; from.push(from[from.length - 1], ...l.from); }
+  });
+  // its faces: the one most of it is in (style 0), then any others (italics, bold), each with a piece of itself on the page
+  const count = new Map(); from.forEach(it => count.set(it.fn, (count.get(it.fn) || 0) + 1));
+  const fns = [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
+  let runs, sty;
+  if (fns.length > 1 && fns.length <= 8 && from.length === t.length) {
+    const all = par.flatMap(l => l.items);
+    sty = fns.map(fn => { const it = all.filter(x => x.fn === fn).sort((a, b) => b.w - a.w)[0]; return {f: it.f, b: it.b, i: it.i, cf: it.cf, o: it.o.slice(), w: it.w, y0: it.y0, y1: it.y1}; });
+    runs = []; from.forEach(it => { const k = fns.indexOf(it.fn), last = runs[runs.length - 1]; if (last && last[1] === k) last[0]++; else runs.push([1, k]); });
+  }
+  // other text set among these lines (a raised footnote mark, the small letters of an equation) would be left behind by
+  // re-wrapping them, and words in another face (italics, bold, symbols) would turn plain: such a paragraph is changed a line at a time
+  const inPar = new Set(par.flatMap(l => l.items)), top = par[0].o[1] + par[0].fs * 0.9, bot = par[par.length - 1].o[1] - par[0].fs * 0.3;
+  const stray = items.some(it => String(it.str).trim() && !inPar.has(it) && it.o[1] < top && it.o[1] > bot && it.o[0] < x + Math.max(...par.map(l => l.x1)) - x && it.o[0] + it.w > Math.min(x, par[0].x0));
+  return {lines: par.map(l => ({o: l.o, w: l.w, y0: l.y0, y1: l.y1, old: l.str})), W, lh, al: justified ? "j" : "l", t, first: par[0], x, ind, stray, faces: fns.length > 1 && !runs, runs, sty};
 }
 
 /* Fillable fields found on a flat worksheet: blank lines (drawn, or typed underscores), boxes to write in, and tick boxes.
@@ -123973,74 +124116,21 @@ function pdrAsk(pages, q, prev, max){
 
   /* Paragraphs: the lines around a line that belong with it (same size and font, evenly spaced, left edges lined up) */
   async function paragraphAt(n, o){
-    const pgv = E.pages.get(n), items = (await pageInfo(n)).filter(it => Math.abs(it.r) < 0.5 && (!pgv || inked(pgv, it)));
-    const lines = [];
-    items.slice().sort((a, b) => b.o[1] - a.o[1] || a.o[0] - b.o[0]).forEach(it => {
-      // the same line: same height and size, and close beside it (text in another table column at that height is a different line)
-      const ln = lines.find(l => Math.abs(l.o[1] - it.o[1]) < it.fs * 0.3 && Math.abs(l.fs - it.fs) < it.fs * 0.08 && it.o[0] <= l.x1 + it.fs * 1.2 && it.o[0] + it.w >= l.x0 - it.fs * 1.2);
-      if (ln) { ln.items.push(it); ln.x0 = Math.min(ln.x0, it.o[0]); ln.x1 = Math.max(ln.x1, it.o[0] + it.w); }
-      else lines.push({o: it.o.slice(), fs: it.fs, fn: it.fn, items: [it], x0: it.o[0], x1: it.o[0] + it.w});
-    });
-    lines.forEach(l => {
-      l.items.sort((a, b) => a.o[0] - b.o[0]); l.o = [l.x0, l.o[1]]; l.w = l.x1 - l.x0; l.y0 = Math.min(...l.items.map(i => i.y0)); l.y1 = Math.max(...l.items.map(i => i.y1));
-      // its words, piece by piece (a piece is a run in one font), each letter with the piece it came from: a space goes between
-      // two pieces only where there's a gap on the page (the comma after an italic title sits right against it)
-      const chars = [], from = [], put = (ch, it) => { if (ch === " " && (!chars.length || chars[chars.length - 1] === " ")) return; chars.push(ch); from.push(it); };
-      l.items.forEach((it, j) => { const prev = l.items[j - 1], piece = String(it.str).replace(/\s+/g, " "); if (j && it.o[0] - (prev.o[0] + prev.w) > it.fs * 0.15) put(" ", prev); for (let q = 0; q < piece.length; q++) put(piece[q], it); });
-      while (chars.length && chars[chars.length - 1] === " ") { chars.pop(); from.pop(); }
-      l.str = chars.join(""); l.from = from;
-    });
-    lines.sort((a, b) => b.o[1] - a.o[1]);
-    let k = lines.findIndex(l => Math.abs(l.o[1] - o[1]) < l.fs * 0.3 && o[0] >= l.x0 - l.fs && o[0] <= l.x1 + l.fs); if (k < 0) return null;
-    { const me = lines[k]; const col = lines.filter(l => l === me || (l.x0 < me.x1 + me.fs * 2 && l.x1 > me.x0 - me.fs * 2)); lines.length = 0; lines.push(...col); k = lines.indexOf(me); }
-    // (the same font, or a piece in it: a bullet that starts with bold words goes on in the plain ones)
-    const like = (a, b) => Math.abs(a.fs - b.fs) < a.fs * 0.06 && (a.fn === b.fn || a.items.some(i => i.fn === b.items[0].fn) || b.items.some(i => i.fn === a.items[a.items.length - 1].fn));
-    // where this column's lines wrap: its widest line with the same left edge
-    // (the lines around this one in the same run of text: an inset block such as an abstract wraps short of the page's other text)
-    const me = lines[k], near = (a, b) => like(a, b) && a.o[1] - b.o[1] < me.fs * 3.2 && Math.abs(a.x0 - b.x0) < me.fs * 4.6;
-    let b0 = k, b1 = k; while (b0 > 0 && near(lines[b0 - 1], lines[b0])) b0--; while (b1 < lines.length - 1 && near(lines[b1], lines[b1 + 1])) b1++;
-    const right = Math.max(...lines.slice(b0, b1 + 1).map(l => l.x1));
-    // a line wrapped when the next line's first word wouldn't have fit after it (a short line before more text is a line break: another paragraph)
-    const wrapped = (a, b, edge) => { if (/-$/.test(a.str)) return true; const it = b.items[0], w0 = (String(it.str).trim().split(/\s+/)[0] || "").length * it.w / Math.max(1, String(it.str).length); return a.x1 + a.fs * 0.25 + w0 * 0.9 > (edge || right) - a.fs * 0.3; };
-    let lo = k, hi = k, gap = 0;
-    const fits = (a, b, first) => { const g = a.o[1] - b.o[1]; if (!like(a, b) || g < a.fs * 0.95 || g > a.fs * 3.1) return false; if (gap && Math.abs(g - gap) > gap * 0.15) return false; if (!wrapped(a, b)) return false; const d = a.x0 - b.x0; return (first ? Math.abs(d) < a.fs * 4.6 : Math.abs(d) < a.fs * 0.6) && (gap = gap || g, true); };
-    while (lo > 0 && fits(lines[lo - 1], lines[lo], false)) lo--;
-    // the first line may be indented, or hang out to the left of the rest (a works-cited entry, a bullet)
-    if (lo > 0 && fits(lines[lo - 1], lines[lo], true)) lo--;
-    while (hi < lines.length - 1 && fits(lines[hi], lines[hi + 1], hi === lo)) hi++;
-    const par = lines.slice(lo, hi + 1); if (par.length < 2) return null;
-    // centred lines (a title over two lines, a notice) aren't a paragraph: each line is changed on its own and stays centred
-    { const mid = l => (l.x0 + l.x1) / 2, m0 = mid(par[0]); if (par.every(l => Math.abs(mid(l) - m0) < l.fs * 0.6) && par.some(l => Math.abs(l.x0 - par[0].x0) > l.fs * 0.6)) return null; }
-    // two lines alone don't show where lines wrap: the first must reach the page's margin too (unless there's text beside them)
-    const view = pgv && pgv.page && pgv.page.view;
-    if (par.length === 2 && view && !(await pageInfo(n)).some(it => it.o[0] > right + me.fs) && !wrapped(par[0], par[1], view[2] - (par[0].x0 - view[0]))) return null;
-    // the lines' left edge (the second line's: the first may be indented or hang), how far the first line is from it, and the width they wrap to
-    const x = par[1].x0, ind0 = par[0].x0 - x, ind = Math.abs(ind0) < par[0].fs * 0.1 ? 0 : Math.round(ind0 * 100) / 100;
-    const W = Math.max(...par.map(l => l.x1)) - x, lh = par.length > 1 ? (par[0].o[1] - par[par.length - 1].o[1]) / (par.length - 1) : par[0].fs * 1.2;
-    // justified: every line but the last ends at the same right edge (lines of ragged text that happen to be nearly full don't)
-    const jt = par[0].fs * (par.length > 3 ? 0.25 : 0.1), justified = par.slice(0, -1).every(l => W - (l.x1 - x) < jt) && par.length > 1;
-    let t = "", from = [];
-    par.forEach((l, i) => {
-      if (!i) { t = l.str; from = l.from.slice(); }
-      // a word broken across lines (not a compound such as English-to-German)
-      else if (/[a-z]-$/.test(t) && /^[a-z]/.test(l.str) && !/-/.test(t.split(/\s+/).pop().slice(0, -1)) && !/[a-z]-[a-z]/i.test(l.str.split(/\s+/)[0])) { t = t.slice(0, -1) + l.str; from.pop(); from.push(...l.from); }
-      else if (/[A-Za-z0-9]-$/.test(t) && /^[A-Za-z0-9]/.test(l.str)) { t += l.str; from.push(...l.from); }
-      else { t += " " + l.str; from.push(from[from.length - 1], ...l.from); }
-    });
-    // its faces: the one most of it is in (style 0), then any others (italics, bold), each with a piece of itself on the page
-    const count = new Map(); from.forEach(it => count.set(it.fn, (count.get(it.fn) || 0) + 1));
-    const fns = [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
-    let runs, sty;
-    if (fns.length > 1 && fns.length <= 8 && from.length === t.length) {
-      const all = par.flatMap(l => l.items);
-      sty = fns.map(fn => { const it = all.filter(x => x.fn === fn).sort((a, b) => b.w - a.w)[0]; return {f: it.f, b: it.b, i: it.i, cf: it.cf, o: it.o.slice(), w: it.w, y0: it.y0, y1: it.y1}; });
-      runs = []; from.forEach(it => { const k = fns.indexOf(it.fn), last = runs[runs.length - 1]; if (last && last[1] === k) last[0]++; else runs.push([1, k]); });
-    }
-    // other text set among these lines (a raised footnote mark, the small letters of an equation) would be left behind by
-    // re-wrapping them, and words in another face (italics, bold, symbols) would turn plain: such a paragraph is changed a line at a time
-    const inPar = new Set(par.flatMap(l => l.items)), top = par[0].o[1] + par[0].fs * 0.9, bot = par[par.length - 1].o[1] - par[0].fs * 0.3;
-    const stray = items.some(it => !inPar.has(it) && it.o[1] < top && it.o[1] > bot && it.o[0] < x + W && it.o[0] + it.w > Math.min(x, par[0].x0));
-    return {lines: par.map(l => ({o: l.o, w: l.w, y0: l.y0, y1: l.y1, old: l.str})), W, lh, al: justified ? "j" : "l", t, first: par[0], x, ind, stray, faces: fns.length > 1 && !runs, runs, sty};
+    const pg = E.pages.get(n), items = (await pageInfo(n)).filter(it => Math.abs(it.r) < 0.5 && (!pg || inked(pg, it)));
+    return pdeParaAt(items, o, {view: pg && pg.page && pg.page.view, width: cssWidth, ruled: (a, b, x0, x1) => !!pg && ruled(pg, a, b, x0, x1)});
+  }
+  // whether a line is drawn between two lines of text, past both ends of them: the edge of a table's cell (an underline is only as wide as its words)
+  function ruled(pg, a, b, x0, x1){
+    try {
+      const cv = pg.el.querySelector(".pdr-cv"); if (!cv || !cv.width || (pg.page.rotate || 0) % 360) return false;
+      const k = cv.width / (cv.clientWidth || cv.width), out = a.fs * 0.3, [l, t] = toVp(pg, x0 - out, a.o[1] - a.fs * 0.08), [r, m] = toVp(pg, x1 + out, b.o[1] + b.fs * 0.72);
+      const X = Math.max(0, Math.round(l * k)), Y = Math.round(t * k), w = Math.min(cv.width, Math.round(r * k)) - X, h = Math.round(m * k) - Y; if (w < 8 || h < 2) return false;
+      const d = cv.getContext("2d", {willReadFrequently: true}).getImageData(X, Y, w, h).data, L = (x, y) => { const i = (y * w + x) * 4; return 255 - (255 - (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])) * d[i + 3] / 255; }, st = Math.max(1, Math.floor(w / 200));
+      // the paper's shade: what most of this strip is
+      const hist = new Uint32Array(52); for (let y = 0; y < h; y++) for (let x = 0; x < w; x += st) hist[Math.min(51, Math.floor(L(x, y) / 5))]++; let bg = 0; for (let i = 1; i < 52; i++) if (hist[i] > hist[bg]) bg = i;
+      for (let y = 0; y < h; y++) { let n = 0, all = 0; for (let x = 0; x < w; x += st) { all++; if (Math.abs(L(x, y) - bg * 5 - 2.5) > 14) n++; } if (n > all * 0.97) return true; }
+    } catch (e) {}
+    return false;
   }
   async function toParagraph(e, at){
     if (!e || e.k !== "t" || Math.abs(e.r || 0) > 0.5) return;
