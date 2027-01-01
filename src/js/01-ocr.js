@@ -145,6 +145,30 @@ const SBOCR = (() => {
     })));
     return columns(rows.map(r => r.filter(real)).filter(r => r.length));
   }
+  /* Words the reader passed over (a name in the page's heading, next to a logo it took for a picture): ink on paper, letter-sized and in a
+     row, where no line was read. Gives a box for each such row, in the picture's pixels; size is how big letters are on this page */
+  function unreadRows(cv, ls, size){
+    const k = Math.max(1, size / 14), w = Math.round(cv.width / k), h = Math.round(cv.height / k), c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", {willReadFrequently: true}); x.drawImage(cv, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, n = w * h, g = new Uint8Array(n), hist = new Array(256).fill(0); for (let i = 0; i < n; i++) { g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; hist[g[i]]++; } c.width = c.height = 0;
+    let m = 0, paper = 255; for (; paper > 1 && m < n * 0.35; paper--) m += hist[paper]; if (paper < 110) return [];
+    const on = new Uint8Array(n), Z = size / k; for (let i = 0; i < n; i++) on[i] = g[i] < paper - 45 ? 1 : 0;
+    ls.forEach(l => { const x0 = Math.max(0, Math.floor(Math.min(l.x0, l.x1) / k - Z * 0.5)), x1 = Math.min(w, Math.ceil(Math.max(l.x0, l.x1) / k + Z * 0.5)); for (let X = x0; X < x1; X++) { const t = (X * k - l.x0) / ((l.x1 - l.x0) || 1), b = (l.y0 + (l.y1 - l.y0) * Math.max(0, Math.min(1, t))) / k, s = l.size / k; for (let Y = Math.max(0, Math.floor(b - s * 1.05)); Y < Math.min(h, b + s * 0.45); Y++) on[Y * w + X] = 0; } });
+    const bits = [], q = []; for (let i = 0; i < n; i++) { if (on[i] !== 1) continue; let x0 = w, x1 = 0, y0 = h, y1 = 0; on[i] = 2; q.push(i);
+      while (q.length) { const p = q.pop(), X = p % w, Y = (p - X) / w; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; for (let b = Math.max(0, Y - 1); b <= Math.min(h - 1, Y + 1); b++) for (let a = Math.max(0, X - 1); a <= Math.min(w - 1, X + 1); a++) if (on[b * w + a] === 1) { on[b * w + a] = 2; q.push(b * w + a); } }
+      const W = x1 - x0 + 1, H = y1 - y0 + 1; if (H > Z * 0.25 && H < Z * 2.2 && W < Z * 6 && W > 1 && x0 > 2 && x1 < w - 3) bits.push({x0, x1, y0, y1, n: 1}); if (bits.length > 4000) return []; }
+    bits.sort((a, b) => a.x0 - b.x0); const rows = []; bits.forEach(b => { const r = rows.find(r => b.x0 - r.x1 < Z * 1.6 && Math.min(r.y1, b.y1) - Math.max(r.y0, b.y0) > Math.min(r.y1 - r.y0, b.y1 - b.y0) * 0.5 && Math.max(r.y1, b.y1) - Math.min(r.y0, b.y0) < Z * 2.4); if (r) { r.x1 = Math.max(r.x1, b.x1); r.y0 = Math.min(r.y0, b.y0); r.y1 = Math.max(r.y1, b.y1); r.n++; } else rows.push(Object.assign({}, b)); });
+    // (a photo's grain isn't writing: round letters there's mostly paper)
+    return rows.filter(r => { if (r.n < 3 || r.x1 - r.x0 < Z * 1.5) return false; let c = 0, a = 0; for (let Y = Math.max(0, r.y0 - 2); Y <= Math.min(h - 1, r.y1 + 2); Y++) for (let X = r.x0; X <= r.x1; X++) { a++; if (g[Y * w + X] > paper - 30) c++; } return c > a * 0.45; }).sort((a, b) => a.y0 - b.y0).slice(0, 16).map(r => ({x: r.x0 * k, y: r.y0 * k, w: (r.x1 - r.x0 + 1) * k, h: (r.y1 - r.y0 + 1) * k}));
+  }
+  async function readRest(cv, ls, opts){
+    const size = median(ls.flatMap(l => Array(Math.min(120, l.text.length)).fill(l.size))); if (!size) return ls;
+    for (const r of unreadRows(cv, ls, size)) {
+      stop(opts.signal); const p = size * 0.6, x = Math.max(0, r.x - p), y = Math.max(0, r.y - p), c = document.createElement("canvas"); c.width = Math.ceil(Math.min(cv.width - x, r.w + p * 2)); c.height = Math.ceil(Math.min(cv.height - y, r.h + p * 2)); c.getContext("2d").drawImage(cv, -x, -y);
+      const got = tessPage(await alone(() => tessRead(c, "6", opts.langs))).filter(l => l.conf >= 65 && [...l.text].filter(a => LETTERS.test(a)).length > 1); c.width = c.height = 0;
+      got.forEach(l => { l.x0 += x; l.x1 += x; l.y0 += y; l.y1 += y; const at = ls.findIndex(o => o.y0 > l.y0 + size * 0.5 || (Math.abs(o.y0 - l.y0) <= size * 0.5 && o.x0 > l.x0)); if (at < 0) ls.push(l); else ls.splice(at, 0, l); });
+    }
+    return ls;
+  }
   async function readPage(cv, opts){
     opts = opts || {}; const N = native(), W = cv.width, H = cv.height, engine = N ? "apple" : "tesseract", low = N ? 35 : 50, t0 = opts.turn || 0;
     if (!inky(cv)) return {engine, conf: 0, lines: [], turn: 0, blank: true};
@@ -165,6 +189,7 @@ const SBOCR = (() => {
     let best = await once(t0, opts.onProgress);
     if (best.conf < low) for (const q of [1, 3, 2, 0]) { if (q === t0) continue; const r = await once(q); if (r.conf > best.conf + 12) best = r; if (best.conf >= 70) break; }
     stop(opts.signal);
+    if (!N && best.conf >= 60) { const t = turned(cv, best.q); try { await readRest(t, best.lines, opts); } finally { if (t !== cv) t.width = t.height = 0; } }
     // lines a hair bigger or smaller than the page's usual ones are the usual size
     const L = best.lines, usual = median(L.flatMap(l => Array(Math.min(120, l.text.length)).fill(l.size))); L.forEach(l => { if (Math.abs(l.size - usual) < usual * 0.16) l.size = usual; });
     L.forEach(l => { [l.x0, l.y0] = unturn(l.x0, l.y0, best.q, W, H); [l.x1, l.y1] = unturn(l.x1, l.y1, best.q, W, H); });

@@ -6085,7 +6085,7 @@ function pdrAsk(pages, q, prev, max){
     closeFind(){ if (!E || !E.rfind) return false; readFind(false); return true; },
     scanBtn: () => P.locked() || inPreview() ? "" : `<button type="button" class="btn small pde-scan-btn" data-act="pde-scan">${ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}Scan to PDF</button>`,
     scan: () => scanOpen(null),
-    lib: {loadLib, loadFontkit, moreFonts, bakeOpts: list => bakeOpts(list), recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, ocrHere, ocrLang, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
+    lib: {loadLib, loadFontkit, loadPlus, moreFonts, bakeOpts: list => bakeOpts(list), recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, ocrHere, ocrLang, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
     active: () => !!(E && E.on),
     count: () => mine().length
   };

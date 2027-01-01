@@ -10476,6 +10476,30 @@ const SBOCR = (() => {
     })));
     return columns(rows.map(r => r.filter(real)).filter(r => r.length));
   }
+  /* Words the reader passed over (a name in the page's heading, next to a logo it took for a picture): ink on paper, letter-sized and in a
+     row, where no line was read. Gives a box for each such row, in the picture's pixels; size is how big letters are on this page */
+  function unreadRows(cv, ls, size){
+    const k = Math.max(1, size / 14), w = Math.round(cv.width / k), h = Math.round(cv.height / k), c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", {willReadFrequently: true}); x.drawImage(cv, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, n = w * h, g = new Uint8Array(n), hist = new Array(256).fill(0); for (let i = 0; i < n; i++) { g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; hist[g[i]]++; } c.width = c.height = 0;
+    let m = 0, paper = 255; for (; paper > 1 && m < n * 0.35; paper--) m += hist[paper]; if (paper < 110) return [];
+    const on = new Uint8Array(n), Z = size / k; for (let i = 0; i < n; i++) on[i] = g[i] < paper - 45 ? 1 : 0;
+    ls.forEach(l => { const x0 = Math.max(0, Math.floor(Math.min(l.x0, l.x1) / k - Z * 0.5)), x1 = Math.min(w, Math.ceil(Math.max(l.x0, l.x1) / k + Z * 0.5)); for (let X = x0; X < x1; X++) { const t = (X * k - l.x0) / ((l.x1 - l.x0) || 1), b = (l.y0 + (l.y1 - l.y0) * Math.max(0, Math.min(1, t))) / k, s = l.size / k; for (let Y = Math.max(0, Math.floor(b - s * 1.05)); Y < Math.min(h, b + s * 0.45); Y++) on[Y * w + X] = 0; } });
+    const bits = [], q = []; for (let i = 0; i < n; i++) { if (on[i] !== 1) continue; let x0 = w, x1 = 0, y0 = h, y1 = 0; on[i] = 2; q.push(i);
+      while (q.length) { const p = q.pop(), X = p % w, Y = (p - X) / w; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; for (let b = Math.max(0, Y - 1); b <= Math.min(h - 1, Y + 1); b++) for (let a = Math.max(0, X - 1); a <= Math.min(w - 1, X + 1); a++) if (on[b * w + a] === 1) { on[b * w + a] = 2; q.push(b * w + a); } }
+      const W = x1 - x0 + 1, H = y1 - y0 + 1; if (H > Z * 0.25 && H < Z * 2.2 && W < Z * 6 && W > 1 && x0 > 2 && x1 < w - 3) bits.push({x0, x1, y0, y1, n: 1}); if (bits.length > 4000) return []; }
+    bits.sort((a, b) => a.x0 - b.x0); const rows = []; bits.forEach(b => { const r = rows.find(r => b.x0 - r.x1 < Z * 1.6 && Math.min(r.y1, b.y1) - Math.max(r.y0, b.y0) > Math.min(r.y1 - r.y0, b.y1 - b.y0) * 0.5 && Math.max(r.y1, b.y1) - Math.min(r.y0, b.y0) < Z * 2.4); if (r) { r.x1 = Math.max(r.x1, b.x1); r.y0 = Math.min(r.y0, b.y0); r.y1 = Math.max(r.y1, b.y1); r.n++; } else rows.push(Object.assign({}, b)); });
+    // (a photo's grain isn't writing: round letters there's mostly paper)
+    return rows.filter(r => { if (r.n < 3 || r.x1 - r.x0 < Z * 1.5) return false; let c = 0, a = 0; for (let Y = Math.max(0, r.y0 - 2); Y <= Math.min(h - 1, r.y1 + 2); Y++) for (let X = r.x0; X <= r.x1; X++) { a++; if (g[Y * w + X] > paper - 30) c++; } return c > a * 0.45; }).sort((a, b) => a.y0 - b.y0).slice(0, 16).map(r => ({x: r.x0 * k, y: r.y0 * k, w: (r.x1 - r.x0 + 1) * k, h: (r.y1 - r.y0 + 1) * k}));
+  }
+  async function readRest(cv, ls, opts){
+    const size = median(ls.flatMap(l => Array(Math.min(120, l.text.length)).fill(l.size))); if (!size) return ls;
+    for (const r of unreadRows(cv, ls, size)) {
+      stop(opts.signal); const p = size * 0.6, x = Math.max(0, r.x - p), y = Math.max(0, r.y - p), c = document.createElement("canvas"); c.width = Math.ceil(Math.min(cv.width - x, r.w + p * 2)); c.height = Math.ceil(Math.min(cv.height - y, r.h + p * 2)); c.getContext("2d").drawImage(cv, -x, -y);
+      const got = tessPage(await alone(() => tessRead(c, "6", opts.langs))).filter(l => l.conf >= 65 && [...l.text].filter(a => LETTERS.test(a)).length > 1); c.width = c.height = 0;
+      got.forEach(l => { l.x0 += x; l.x1 += x; l.y0 += y; l.y1 += y; const at = ls.findIndex(o => o.y0 > l.y0 + size * 0.5 || (Math.abs(o.y0 - l.y0) <= size * 0.5 && o.x0 > l.x0)); if (at < 0) ls.push(l); else ls.splice(at, 0, l); });
+    }
+    return ls;
+  }
   async function readPage(cv, opts){
     opts = opts || {}; const N = native(), W = cv.width, H = cv.height, engine = N ? "apple" : "tesseract", low = N ? 35 : 50, t0 = opts.turn || 0;
     if (!inky(cv)) return {engine, conf: 0, lines: [], turn: 0, blank: true};
@@ -10496,6 +10520,7 @@ const SBOCR = (() => {
     let best = await once(t0, opts.onProgress);
     if (best.conf < low) for (const q of [1, 3, 2, 0]) { if (q === t0) continue; const r = await once(q); if (r.conf > best.conf + 12) best = r; if (best.conf >= 70) break; }
     stop(opts.signal);
+    if (!N && best.conf >= 60) { const t = turned(cv, best.q); try { await readRest(t, best.lines, opts); } finally { if (t !== cv) t.width = t.height = 0; } }
     // lines a hair bigger or smaller than the page's usual ones are the usual size
     const L = best.lines, usual = median(L.flatMap(l => Array(Math.min(120, l.text.length)).fill(l.size))); L.forEach(l => { if (Math.abs(l.size - usual) < usual * 0.16) l.size = usual; });
     L.forEach(l => { [l.x0, l.y0] = unturn(l.x0, l.y0, best.q, W, H); [l.x1, l.y1] = unturn(l.x1, l.y1, best.q, W, H); });
@@ -127162,7 +127187,7 @@ function pdrAsk(pages, q, prev, max){
     closeFind(){ if (!E || !E.rfind) return false; readFind(false); return true; },
     scanBtn: () => P.locked() || inPreview() ? "" : `<button type="button" class="btn small pde-scan-btn" data-act="pde-scan">${ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}Scan to PDF</button>`,
     scan: () => scanOpen(null),
-    lib: {loadLib, loadFontkit, moreFonts, bakeOpts: list => bakeOpts(list), recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, ocrHere, ocrLang, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
+    lib: {loadLib, loadFontkit, loadPlus, moreFonts, bakeOpts: list => bakeOpts(list), recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, ocrHere, ocrLang, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
     active: () => !!(E && E.on),
     count: () => mine().length
   };
@@ -127641,30 +127666,72 @@ const PDT_BATCH = false;
 // ind (how far in it starts), first (its first line, more or less than that), before (the gap above it), line (its line spacing, 1 to 3)
 const pdtX = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 const pdtTw = pt => Math.round(pt * 20);   // points to Word's twentieths
+// (a run: t its words, b bold, i italic, plain not bold though its style is, f "c" a typewriter font, font another Word font, c color,
+// u underlined, st crossed out, hl the color behind it, href where it links to, rel that link's id in the file, va "sup" or "sub")
+const PDT_RUN = ["b", "i", "plain", "f", "font", "ls", "c", "u", "st", "hl", "href", "va"], pdtSame = (a, b) => PDT_RUN.every(k => (a[k] || "") === (b[k] || ""));
+const PDT_HL = {ffff00: "yellow", "00ff00": "green", "00ffff": "cyan", ff00ff: "magenta"};
 function pdtRunXml(r, sz){
-  const pr = `${r.f === "c" ? '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>' : ""}${r.b ? "<w:b/>" : ""}${r.i ? "<w:i/>" : ""}${sz ? `<w:sz w:val="${Math.round(sz * 2)}"/><w:szCs w:val="${Math.round(sz * 2)}"/>` : ""}${r.va ? `<w:vertAlign w:val="${r.va === "sub" ? "subscript" : "superscript"}"/>` : ""}`;
+  const fn = r.font || (r.f === "c" ? "Courier New" : ""), pr = `${fn ? `<w:rFonts w:ascii="${fn}" w:hAnsi="${fn}" w:cs="${fn}"/>` : ""}${r.b ? "<w:b/>" : r.plain ? '<w:b w:val="0"/>' : ""}${r.i ? "<w:i/>" : ""}${r.st ? "<w:strike/>" : ""}${r.c ? `<w:color w:val="${r.c.toUpperCase()}"/>` : ""}${r.ls ? `<w:spacing w:val="${Math.round(r.ls * 20)}"/>` : ""}${r.w ? `<w:w w:val="${r.w}"/>` : ""}${sz ? `<w:sz w:val="${Math.round(sz * 2)}"/><w:szCs w:val="${Math.round(sz * 2)}"/>` : ""}${r.hl && PDT_HL[r.hl] ? `<w:highlight w:val="${PDT_HL[r.hl]}"/>` : ""}${r.u ? '<w:u w:val="single"/>' : ""}${r.hl && !PDT_HL[r.hl] ? `<w:shd w:val="clear" w:color="auto" w:fill="${r.hl.toUpperCase()}"/>` : ""}${r.va ? `<w:vertAlign w:val="${r.va === "sub" ? "subscript" : "superscript"}"/>` : ""}`;
   return `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ""}${String(r.t).split("\t").map(t => t ? `<w:t xml:space="preserve">${pdtX(t)}</w:t>` : "").join("<w:tab/>")}</w:r>`;
 }
-function pdtParaXml(b, base){
-  const lead = b.first || 0, sp = b.before != null || b.line ? `<w:spacing${b.before != null ? ` w:before="${pdtTw(b.before)}"` : ""}${b.line ? ` w:line="${Math.round(b.line * 240)}" w:lineRule="auto"` : ""}/>` : "";
-  const ind = b.ind || lead ? `<w:ind w:left="${pdtTw(b.ind || 0)}"${lead > 0 ? ` w:firstLine="${pdtTw(lead)}"` : lead < 0 ? ` w:hanging="${pdtTw(-lead)}"` : ""}/>` : "";
-  const ppr = `${b.style ? `<w:pStyle w:val="${b.style}"/>` : ""}${b.num ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${b.num}"/></w:numPr>` : ""}${b.tabs ? `<w:tabs>${b.tabs.map(t => `<w:tab w:val="${t.al || "left"}"${t.dots ? ' w:leader="dot"' : ""} w:pos="${pdtTw(t.x)}"/>`).join("")}</w:tabs>` : ""}${sp}${ind}${b.al ? `<w:jc w:val="${b.al}"/>` : ""}`;
-  return `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${(b.runs || [{t: b.t}]).map(r => pdtRunXml(r, b.fs && base && Math.abs(b.fs - base) > 0.4 ? b.fs : 0)).join("")}</w:p>`;
+// (runs with the same link are one link)
+function pdtRunsXml(runs, sz){ let out = "", open = ""; runs.forEach(r => { const id = r.rel || ""; if (id !== open) { if (open) out += "</w:hyperlink>"; if (id) out += `<w:hyperlink r:id="${id}">`; open = id; } out += pdtRunXml(r, sz); }); return out + (open ? "</w:hyperlink>" : ""); }
+// sect: the last paragraph before the page's layout changes (one column to two) says how the part up to it is laid out
+function pdtParaXml(b, base, sect, pics, fresh){
+  const lead = b.first || 0, sp = b.before != null || b.after != null || b.line ? `<w:spacing${b.before != null ? ` w:before="${pdtTw(b.before)}"` : ""}${b.after != null ? ` w:after="${pdtTw(b.after)}"` : ""}${b.line ? ` w:line="${Math.round(b.line * 240)}" w:lineRule="auto"` : ""}/>` : "";
+  const ind = b.ind || lead || b.boxR ? `<w:ind w:left="${pdtTw(b.ind || 0)}"${b.boxR ? ` w:right="${pdtTw(b.boxR)}"` : ""}${lead > 0 ? ` w:firstLine="${pdtTw(lead)}"` : lead < 0 ? ` w:hanging="${pdtTw(-lead)}"` : ""}/>` : "";
+  const ppr = `${b.style ? `<w:pStyle w:val="${b.style}"/>` : ""}${fresh ? "<w:pageBreakBefore/>" : ""}${b.num ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${b.num}"/></w:numPr>` : ""}${b.box ? `<w:pBdr>${[["top", "t"], ["left", "l"], ["bottom", "b"], ["right", "r"]].map(([k, v]) => `<w:${k} w:val="single" w:sz="4" w:space="${b.box[v]}" w:color="${b.sh.toUpperCase()}"/>`).join("")}</w:pBdr>` : ""}${b.sh ? `<w:shd w:val="clear" w:color="auto" w:fill="${b.sh.toUpperCase()}"/>` : ""}${b.tabs ? `<w:tabs>${b.tabs.map(t => `<w:tab w:val="${t.al || "left"}"${t.dots ? ' w:leader="dot"' : ""} w:pos="${pdtTw(t.x)}"/>`).join("")}</w:tabs>` : ""}${sp}${ind}${b.al ? `<w:jc w:val="${b.al}"/>` : ""}${sect || ""}`;
+  return `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${pics || ""}${pdtRunsXml(b.runs || [{t: b.t}], b.fs && base && Math.abs(b.fs - base) > 0.4 ? b.fs : 0)}</w:p>`;
 }
-function pdtDocxBody(blocks, base){
-  const pic = (b, k) => { const cx = Math.round(b.w * 12700), cy = Math.round(b.h * 12700), A = "http://schemas.openxmlformats.org/drawingml/2006/"; return `<w:p><w:pPr><w:spacing w:before="120" w:after="120"/>${b.al ? `<w:jc w:val="${b.al}"/>` : ""}</w:pPr><w:r><w:drawing><wp:inline xmlns:wp="${A}wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${k + 1}" name="Picture ${k + 1}"/><a:graphic xmlns:a="${A}main"><a:graphicData uri="${A}picture"><pic:pic xmlns:pic="${A}picture"><pic:nvPicPr><pic:cNvPr id="${k + 1}" name="Picture ${k + 1}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${b.rel}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`; };
+// a table: cols the columns' widths, tall the rows' heights, cells [{r, c, rs, cs, paras: [{runs, al, fs}], fill, va, no: [sides without a
+// line], up: room above its words}], line {w, c}. Cells that go on over several rows or columns stay one cell
+function pdtCellsXml(b, base){
+  const nc = b.cols.length, nr = b.tall.length, at = (i, j) => b.cells.find(q => i >= q.r && i < q.r + q.rs && j >= q.c && j < q.c + q.cs), ln = b.line || {w: 0.5, c: "808080"}, edge = k => `<w:${k} w:val="single" w:sz="${Math.max(2, Math.min(48, Math.round(ln.w * 8)))}" w:space="0" w:color="${(ln.c || "000000").toUpperCase()}"/>`, SIDES = ["top", "left", "bottom", "right"];
+  const whole = b.cells.every(q => !(q.no || []).length), leads = b.cells.map(q => q.lead).filter(v => v != null).sort((x, y) => x - y), pad = Math.round(Math.max(1, Math.min(12, leads.length ? leads[leads.length >> 1] : 4)) * 20);
+  const rows = Array.from({length: nr}, (_, i) => {
+    let tcs = ""; for (let j = 0; j < nc;) {
+      const q = at(i, j) || {r: i, c: j, rs: 1, cs: 1, paras: [], no: []}, w = b.cols.slice(q.c, q.c + q.cs).reduce((s, v) => s + pdtTw(v), 0), no = q.no || [], first = q.r === i;
+      const ps = first && q.paras.length ? q.paras.map((p, k) => pdtParaXml(Object.assign({line: 1, before: k || q.va ? 0 : Math.min(14, q.up > 1.5 ? q.up : 0)}, p), base)).join("") : `<w:p><w:pPr><w:spacing w:before="0" w:line="240" w:lineRule="auto"/></w:pPr></w:p>`;
+      tcs += `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${q.cs > 1 ? `<w:gridSpan w:val="${q.cs}"/>` : ""}${q.rs > 1 ? `<w:vMerge${first ? ' w:val="restart"' : ""}/>` : ""}${whole ? "" : `<w:tcBorders>${SIDES.filter(k => !no.includes(k)).map(edge).join("")}</w:tcBorders>`}${q.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${q.fill.toUpperCase()}"/>` : ""}${q.va ? `<w:vAlign w:val="${q.va}"/>` : ""}</w:tcPr>${ps}</w:tc>`; j = q.c + q.cs;
+    }
+    return `<w:tr><w:trPr><w:trHeight w:val="${pdtTw(b.tall[i])}" w:hRule="atLeast"/>${i === 0 && b.head ? "<w:tblHeader/>" : ""}</w:trPr>${tcs}</w:tr>`;
+  }).join("");
+  return `<w:tbl><w:tblPr><w:tblW w:w="${b.cols.reduce((s, w) => s + pdtTw(w), 0)}" w:type="dxa"/>${b.al === "center" ? '<w:jc w:val="center"/>' : Math.abs(b.ind || 0) > 1 ? `<w:tblInd w:w="${pdtTw(b.ind)}" w:type="dxa"/>` : ""}${whole ? `<w:tblBorders>${SIDES.concat("insideH", "insideV").map(edge).join("")}</w:tblBorders>` : ""}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="${pad}" w:type="dxa"/><w:right w:w="${pad}" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${b.cols.map(w => `<w:gridCol w:w="${pdtTw(w)}"/>`).join("")}</w:tblGrid>${rows}</w:tbl>`;
+}
+// a picture in a line of text, or (float: where it is from its paragraph's corner, dx and dy) beside it with the text going around
+function pdtPicXml(b, id){
+  const cx = Math.round(b.w * 12700), cy = Math.round(b.h * 12700), A = "http://schemas.openxmlformats.org/drawingml/2006/", fl = b.dx != null, e = v => Math.round(v * 12700);
+  const g = `<wp:docPr id="${id}" name="Picture ${id}"/><a:graphic xmlns:a="${A}main"><a:graphicData uri="${A}picture"><pic:pic xmlns:pic="${A}picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${b.rel}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`;
+  if (!fl) return `<w:r><w:drawing><wp:inline xmlns:wp="${A}wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>${g}</wp:inline></w:drawing></w:r>`;
+  return `<w:r><w:drawing><wp:anchor xmlns:wp="${A}wordprocessingDrawing" distT="0" distB="${e(4)}" distL="${e(b.side === "right" ? 9 : 0)}" distR="${e(b.side === "right" ? 0 : 9)}" simplePos="0" relativeHeight="${id}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>${e(Math.max(0, b.dx))}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>${e(b.dy)}</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:wrapSquare wrapText="bothSides"/>${g}</wp:anchor></w:drawing></w:r>`;
+}
+function pdtDocxBody(blocks, base, sectOf){
+  let ids = 0; const draw = b => pdtPicXml(b, ++ids);
+  const pic = b => `<w:p><w:pPr><w:spacing w:before="${b.before != null ? pdtTw(b.before) : 120}" w:after="${b.before != null ? pdtTw(b.after || 0) : 120}" w:line="240" w:lineRule="auto"/>${b.ind > 6 && !b.al ? `<w:ind w:left="${pdtTw(b.ind)}"/>` : ""}${b.al ? `<w:jc w:val="${b.al}"/>` : ""}</w:pPr>${[b].concat((b.more || []).filter(q => q.rel)).map((q, k) => (k ? `<w:r><w:t xml:space="preserve">${" ".repeat(Math.max(1, Math.min(60, Math.round(((b.gaps || [])[k - 1] || 6) / ((base || 11) * 0.27)))))}</w:t></w:r>` : "") + draw(q)).join("")}</w:p>`;
   const table = b => {
     const n = b.cols.length, edge = ["top", "left", "bottom", "right", "insideH", "insideV"].map(k => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`).join("");
-    return `<w:tbl><w:tblPr><w:tblW w:w="${b.cols.reduce((s, w) => s + pdtTw(w), 0)}" w:type="dxa"/><w:tblBorders>${edge}</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${b.cols.map(w => `<w:gridCol w:w="${pdtTw(w)}"/>`).join("")}</w:tblGrid>${b.rows.map(r => `<w:tr>${Array.from({length: n}, (_, k) => `<w:tc><w:tcPr><w:tcW w:w="${pdtTw(b.cols[k])}" w:type="dxa"/></w:tcPr>${pdtParaXml({runs: r[k] && r[k].length ? r[k] : [{t: ""}], line: 1, fs: b.fs}, base)}</w:tc>`).join("")}</w:tr>`).join("")}</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:line="200" w:lineRule="exact"/></w:pPr></w:p>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${b.cols.reduce((s, w) => s + pdtTw(w), 0)}" w:type="dxa"/>${b.bare ? "" : `<w:tblBorders>${edge}</w:tblBorders>`}<w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${b.cols.map(w => `<w:gridCol w:w="${pdtTw(w)}"/>`).join("")}</w:tblGrid>${b.rows.map(r => `<w:tr>${Array.from({length: n}, (_, k) => `<w:tc><w:tcPr><w:tcW w:w="${pdtTw(b.cols[k])}" w:type="dxa"/></w:tcPr>${pdtParaXml({runs: r[k] && r[k].length ? r[k] : [{t: ""}], line: 1, fs: b.fs, al: b.als && b.als[k] || ""}, base)}</w:tc>`).join("")}</w:tr>`).join("")}</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:line="200" w:lineRule="exact"/></w:pPr></w:p>`;
   };
-  return blocks.map((b, k) => b.pageBreak ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : b.rows ? table(b) : b.pic ? (b.rel ? pic(b, k) : "") : pdtParaXml(b, base)).join("");
+  const thin = (sect, h) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${h > 1 ? pdtTw(h) : 20}" w:lineRule="exact"/>${sect || ""}</w:pPr></w:p>`, isPara = b => b && !b.sect && !b.cells && !b.rows && !b.rule && !(b.pic && !b.rel);
+  const rule = b => `<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="${Math.max(2, Math.min(96, Math.round(b.rule.w * 8)))}" w:space="1" w:color="${(b.rule.c || "000000").toUpperCase()}"/></w:pBdr><w:spacing w:before="${pdtTw(b.before || 0)}" w:after="0" w:line="40" w:lineRule="exact"/>${b.ind > 1 || b.right > 1 ? `<w:ind w:left="${pdtTw(b.ind || 0)}" w:right="${pdtTw(b.right || 0)}"/>` : ""}</w:pPr></w:p>`;
+  // (a new page is asked for by the paragraph that starts it: a line of its own for that could itself run over, onto a blank page;
+  // two tables with nothing between them would be one, and a part with its own layout ends with a paragraph)
+  let out = "", sect = null;
+  blocks.forEach((b, k) => {
+    const nx = blocks[k + 1], ends = nx && nx.sect && sectOf ? sectOf(sect) : "";
+    if (b.sect) { sect = b.sect; return; }
+    if (b.pageBreak) out += ends || !isPara(nx) ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>${ends ? thin(ends) : ""}` : ""; else if (b.cells) out += pdtCellsXml(b, base) + (isPara(nx) ? "" : thin(ends, b.space)); else if (b.rows) out += table(b) + (ends ? thin(ends) : "");
+    else if (b.rule) out += rule(b) + (ends ? thin(ends) : ""); else if (b.pic) out += (b.rel ? pic(b) : "") + (ends ? thin(ends) : ""); else out += pdtParaXml(b, base, ends, (b.float || []).filter(q => q.rel).map(draw).join(""), (blocks[k - 1] || {}).pageBreak);
+  });
+  return out;
 }
 
 /* A PDF's words as a document. A PDF only says where each piece of text goes, so everything else is worked out from the places:
    lines, columns, paragraphs (from gaps, indents and lines that stop early), headings (bigger type), lists, tables, and the header
    and page number that repeat on every page.
    pages: arrays of pieces {str, x, y, w, fs, b, i, f}, in points, y up the page as it's read; an array may also carry W and H (the
-   page's size) and pics ([{x, y, w, h, …}], y its bottom). A piece's w (how wide it is) may be missing */
+   page's size), pics ([{x, y, w, h, …}], y its bottom), and what pdwPage (99-pdf-word.js) read from its drawing: put (tables, pictures
+   and rules between the paragraphs, {x0, x1, y0, y1, …}) and bands (colored panels). A piece's w (how wide it is) may be missing */
 const PDT_DOT = /^[\u2022\u25cf\u25cb\u25e6\u25aa\u25a0\u25a1\u25b8\u25ba\u2023\u2043\u2219\u00b7\uf0b7\uf0a7\uf0d8\uf0a8\uf076\uf0fc\u27a2\u2713]/;
 const PDT_NUM = /^\(?(\d{1,3}|[a-z]|[ivx]{1,5})[.)]$/;
 const pdtMode = (list, step) => { const m = new Map(); list.forEach(v => { const k = Math.round(v / step) * step; m.set(k, (m.get(k) || 0) + 1); }); let best = null, n = 0; [...m].sort((a, b) => a[0] - b[0]).forEach(([k, c]) => { if (c > n) { n = c; best = k; } }); return best; };
@@ -127706,13 +127773,14 @@ function pdtRegions(rows, x0, x1, deep){
   const gx = deep > 2 ? null : pdtGutter(rows, x0, x1); if (gx == null) return [{rows, x0, x1, col: deep > 0}];
   const out = []; let wide = [], L = [], R = [];
   // (a row's height and size are its own column's: the other column may have a heading there)
-  const part = (r, segs) => { const items = segs.flatMap(s => s.items), top = items.reduce((a, b) => b.fs > a.fs ? b : a); segs.forEach(s => { s.y = top.y; s.fs = top.fs; }); return {y: top.y, fs: top.fs, items, segs}; };
-  const cols = () => { if (L.length || R.length) out.push(...pdtRegions(L, x0, gx, deep + 1), ...pdtRegions(R, gx, x1, deep + 1)); L = []; R = []; };
+  const part = (r, segs) => { if (r.put) return r; const items = segs.flatMap(s => s.items), top = items.reduce((a, b) => b.fs > a.fs ? b : a); segs.forEach(s => { s.y = top.y; s.fs = top.fs; }); return {y: top.y, fs: top.fs, items, segs}; };
+  // (set: the columns that go together, left to right)
+  const cols = () => { if (L.length || R.length) { const both = pdtRegions(L, x0, gx, deep + 1).concat(pdtRegions(R, gx, x1, deep + 1)), set = {regs: both}; both.forEach(g => { g.set = set; }); out.push(...both); } L = []; R = []; };
   const full = () => { if (wide.length) out.push({rows: wide, x0, x1, col: deep > 0}); wide = []; };
   rows.forEach((r, k) => {
     const a = r.segs.filter(s => s.x1 <= gx + 1), b = r.segs.filter(s => s.x0 >= gx - 1), prev = wide[wide.length - 1];
     // (a full-width paragraph's last line may stop before the gap: it stays with the lines above it)
-    const tail = prev && !L.length && !R.length && a.length && !b.length && Math.abs(prev.fs - r.fs) < 0.6 && prev.y - r.y < (wide.length > 1 ? (wide[wide.length - 2].y - prev.y) * 1.2 : r.fs * 1.4) && !(rows[k + 1] && rows[k + 1].segs.some(s => s.x0 >= gx - 1) && rows[k + 1].segs.some(s => s.x1 <= gx + 1) && r.y - rows[k + 1].y < r.fs * 1.4);
+    const tail = prev && !prev.put && !r.put && !L.length && !R.length && a.length && !b.length && Math.abs(prev.fs - r.fs) < 0.6 && prev.y - r.y < (wide.length > 1 ? (wide[wide.length - 2].y - prev.y) * 1.2 : r.fs * 1.4) && !(rows[k + 1] && rows[k + 1].segs.some(s => s.x0 >= gx - 1) && rows[k + 1].segs.some(s => s.x1 <= gx + 1) && r.y - rows[k + 1].y < r.fs * 1.4);
     if (a.length + b.length < r.segs.length || tail) { cols(); wide.push(r); return; }
     full(); if (a.length) L.push(part(r, a)); if (b.length) R.push(part(r, b));
   });
@@ -127727,7 +127795,7 @@ function pdtRunning(pages){
   pages.forEach((its, pi) => {
     const H = its.H || 792, rows = pdtRows(its.filter(it => it.y > H * 0.89 || it.y < H * 0.11));
     [["head", rows.filter(r => r.y > H * 0.89).slice(0, 2)], ["foot", rows.filter(r => r.y < H * 0.11).slice(-2)]].forEach(([band, rs]) => rs.forEach(r => {
-      const t = r.segs.map(pdtSegText).join(" | "), key = band + "/" + t.replace(/\d+/g, "#").toLowerCase() + "/" + Math.round((H - r.y) / 4);
+      const t = r.segs.map(pdtSegText).join(" | "), key = band + "/" + t.replace(/\d+/g, "#").toLowerCase() + "/" + Math.round((band === "head" ? H - r.y : r.y) / 4);
       if (!found.has(key)) found.set(key, {band, at: []}); found.get(key).at.push({pi, r, t});
     }));
   });
@@ -127739,27 +127807,32 @@ function pdtRunning(pages){
     nums[0].forEach((v, k) => { if (at < 0 && f.at.every((a, i) => nums[i][k] - a.pi === v - a0.pi)) at = k; });
     if (at >= 0) out.start = nums[0][at] - a0.pi;
     let k = -1; const W = pages[a0.pi].W || 612;
-    out[f.band] = a0.r.segs.map(s => ({t: pdtSegText(s).replace(/\d+/g, v => { k++; return k === at ? "{PAGE}" : /\bof\b|\//.test(a0.t) && Number(v) === pages.length + out.start - 1 ? "{PAGES}" : v; }), al: Math.abs((s.x0 + s.x1) / 2 - W / 2) < 20 ? "center" : s.x0 > W * 0.5 ? "right" : "left"}));
+    out[f.band] = a0.r.segs.map(s => ({t: pdtSegText(s).replace(/\d+/g, v => { k++; return k === at ? "{PAGE}" : /\bof\b|\//.test(a0.t) && Number(v) === pages.length + out.start - 1 ? "{PAGES}" : v; }), al: Math.abs((s.x0 + s.x1) / 2 - W / 2) < 20 ? "center" : s.x0 > W * 0.5 ? "right" : "left", fs: Math.round(s.fs * 2) / 2})); out[f.band + "Y"] = [a0.r.y + a0.r.fs * 0.9, a0.r.y - a0.r.fs * 0.25, pages[a0.pi].H || 792];
   });
   return out;
 }
 // how wide the first word of a piece is, from how wide its letters usually are (a W takes three times the room of an i)
 const pdtWide = s => { let n = 0; for (const c of s) n += /[ .,;:'’‘|!iljI]/.test(c) ? 0.55 : /[ftr()\-"“”]/.test(c) ? 0.72 : /[mwMW]/.test(c) ? 1.65 : /[A-Z]/.test(c) ? 1.35 : 1; return n; };
 const pdtFix = s => String(s).replace(/[\uf0b7\uf0a7\uf0d8\uf0a8\uf076\uf0fc]/g, "•").replace(/[ \u00a0]+/g, " ");
+const pdtMid2 = v => { const s = v.slice().sort((a, b) => a - b); return s.length ? s[s.length >> 1] : 0; };
 // a part's words, styled: neighbours that look alike are one run
 function pdtSegRuns(s){
   const out = []; let prev = null;
   s.items.forEach(it => {
     const dy = it.y - s.y, va = it.fs < s.fs * 0.8 ? (dy > s.fs * 0.12 ? "sup" : dy < -s.fs * 0.04 ? "sub" : "") : "", last = out[out.length - 1];
-    const r = {t: (prev && pdtGapped(prev, it) && !/\s$/.test(prev.str) && !/^\s/.test(it.str) ? " " : "") + it.str}; if (it.b) r.b = true; if (it.i) r.i = true; if (it.f === "c") r.f = "c"; if (va) r.va = va;
-    if (last && !!last.b === !!r.b && !!last.i === !!r.i && last.f === r.f && last.va === r.va) last.t += r.t; else out.push(r);
+    const sp = prev && pdtGapped(prev, it) && !/\s$/.test(prev.str) && !/^\s/.test(it.str) ? " " : "", r = {t: it.str}; if (it.b) r.b = true; if (it.i) r.i = true; if (it.f === "c") r.f = "c"; if (va) r.va = va;
+    ["font", "ls", "c", "u", "st", "hl", "href"].forEach(k => { if (it[k]) r[k] = it[k]; });
+    // (the space between plain words and underlined or linked ones is plain)
+    const lined = q => q.u || q.st || q.hl || q.href;
+    if (last && pdtSame(last, r)) last.t += sp + r.t; else if (!sp || !last || !lined(r)) { r.t = sp + r.t; if (sp && last && !lined(last) && lined(r)) { last.t += " "; r.t = it.str; } out.push(r); } else { if (lined(last)) out.push({t: " "}); else last.t += " "; out.push(r); }
     prev = it;
   });
   return pdtTrimRuns(out);
 }
 function pdtTrimRuns(runs){ const rs = runs.map(r => Object.assign({}, r, {t: pdtFix(r.t)})); rs.forEach((r, k) => { if ((!k || /\s$/.test(rs[k - 1].t)) && /^ /.test(r.t)) r.t = r.t.replace(/^ +/, ""); }); while (rs.length && !rs[rs.length - 1].t.trim()) rs.pop(); if (rs.length) rs[rs.length - 1].t = rs[rs.length - 1].t.replace(/\s+$/, ""); return rs.filter(r => r.t); }
 const pdtSegText = s => pdtSegRuns(s).map(r => r.t).join("").trim();
-function pdtAddRuns(a, b){ b.forEach(r => { const l = a[a.length - 1]; if (l && !!l.b === !!r.b && !!l.i === !!r.i && l.f === r.f && l.va === r.va) l.t += r.t; else a.push(Object.assign({}, r)); }); return a; }
+// (a plain space between two lines that look alike is part of them)
+function pdtAddRuns(a, b){ b.forEach(r => { const l = a[a.length - 1], m = a[a.length - 2]; if (l && pdtSame(l, r)) l.t += r.t; else if (m && l.t === " " && pdtSame(l, {}) && pdtSame(m, r)) { m.t += " " + r.t; a.pop(); } else a.push(Object.assign({}, r)); }); return a; }
 const pdtText = runs => runs.map(r => r.t).join("");
 
 // a list item's number: what it counts to and how it's written ("iv)" is {v: 4, kind: "lowerRoman", fmt: "%1)"}). i is a letter after
@@ -127771,11 +127844,11 @@ function pdtNumOf(t, before){
   if (s.length > 1 || (/[ivx]/.test(s) && before && before.kind === "lowerRoman") || (s === "i" && !(before && before.kind === "lowerLetter" && before.v === 8))) return roman();
   return {v: s.toLowerCase().charCodeAt(0) - 96, kind: /[A-Z]/.test(s) ? "upperLetter" : "lowerLetter", fmt};
 }
-// The Word font for a PDF's font, and how tall its lines are for its size
+// The Word font for a PDF's font, how tall its lines are for its size (k), and how much of that is above the line the letters stand on (up)
 function pdtFontOf(name, fam){
   const n = String(name || "").replace(/^[A-Z]{6}\+/, "");
-  for (const [re, w, k] of [[/calibri|carlito/i, "Calibri", 1.22], [/aptos/i, "Aptos", 1.27], [/cambria|caladea/i, "Cambria", 1.17], [/georgia|gelasio/i, "Georgia", 1.14], [/garamond/i, "Garamond", 1.13], [/verdana/i, "Verdana", 1.22], [/courier|cousine|liberation ?mono/i, "Courier New", 1.13], [/arial|helvetica|liberation ?sans|arimo|nimbus ?san/i, "Arial", 1.15], [/times|liberation ?serif|tinos|nimbus ?rom/i, "Times New Roman", 1.15]]) if (re.test(n)) return {name: w, k};
-  return fam === "c" ? {name: "Courier New", k: 1.13} : fam === "h" ? {name: "Arial", k: 1.15} : {name: "Times New Roman", k: 1.15};
+  for (const [re, w, k, up] of [[/calibri|carlito/i, "Calibri", 1.22, 0.952], [/aptos/i, "Aptos", 1.27, 0.97], [/cambria|caladea/i, "Cambria", 1.17, 0.95], [/georgia|gelasio/i, "Georgia", 1.14, 0.917], [/garamond/i, "Garamond", 1.13, 0.862], [/verdana/i, "Verdana", 1.22, 1.005], [/courier|cousine|liberation ?mono/i, "Courier New", 1.13, 0.833], [/arial|helvetica|liberation ?sans|arimo|nimbus ?san/i, "Arial", 1.15, 0.905], [/times|liberation ?serif|tinos|nimbus ?rom/i, "Times New Roman", 1.15, 0.891]]) if (re.test(n)) return {name: w, k, up, sure: true};
+  return fam === "c" ? {name: "Courier New", k: 1.13, up: 0.833} : fam === "h" ? {name: "Arial", k: 1.15, up: 0.905} : {name: "Times New Roman", k: 1.15, up: 0.891};
 }
 
 // One region's rows as lines, with a table wherever rows line up in columns
@@ -127798,23 +127871,70 @@ function pdtTableAt(rows, i, fs0){
   if (!cols.every(even)) return null;
   return {rows: out, cols, end: j};
 }
+// A line or a logo in the header or footer, the same on most pages: taken out of them, and kept once for the header (run.headRule, run.headPic)
+function pdtRepeats(pages, run){
+  if (pages.length < 2) return; const found = [];
+  pages.forEach((its, pi) => its.put.forEach(q => { const band = q.cells ? "" : q.y0 > its.H * 0.84 ? "head" : q.y1 < its.H * 0.14 ? "foot" : ""; if (!band) return; const c = v => Math.abs(v) < 3, up = band === "head" ? its.H : 0, f = found.find(f => f.band === band && !f.q.pic === !q.pic && c(f.q.y1 - f.up - q.y1 + up) && c(f.q.y0 - f.up - q.y0 + up) && (c(f.q.x0 - q.x0) || c(f.W - f.q.x1 - its.W + q.x1)) && (c(f.q.x1 - q.x1) || c(f.W - f.q.x1 - its.W + q.x1))); if (f) f.at.push({pi, q}); else found.push({band, q, up, W: its.W, at: [{pi, q}]}); }));
+  found.forEach(f => { const n = new Set(f.at.map(a => a.pi)).size; if (n < 2 || n < pages.length * 0.4) return; f.at.forEach(a => { pages[a.pi].put = pages[a.pi].put.filter(q => q !== a.q); }); const k = f.band + (f.q.pic ? "Pic" : "Rule"), its = pages[f.at[0].pi], mid = (f.q.x0 + f.q.x1) / 2; if (!run[k]) run[k] = f.q.pic ? Object.assign({}, f.q, {al: Math.abs(mid - its.W / 2) < 20 ? "center" : mid > its.W / 2 ? "right" : ""}) : f.q.rule; });
+}
 function pdtParagraphs(pages, info){
-  pages = pages.map(p => { const its = p.filter(it => it.str && it.str.trim()).map(it => Object.assign({}, it)); its.W = p.W || 612; its.H = p.H || 792; its.pics = p.pics || []; return its; });
-  const run = pdtRunning(pages), all = pages.flat(), chars = [], seen = {t: 0, h: 0, c: 0}; all.forEach(it => { for (let k = 0; k < it.str.length; k++) chars.push(it.fs); if (it.f) seen[it.f] += it.str.length; });
+  pages = pages.map(p => {
+    const its = p.filter(it => it.str && it.str.trim()).map(it => Object.assign({}, it)); its.W = p.W || 612; its.H = p.H || 792; its.read = !!p.put; its.bands = p.bands || [];
+    its.put = (p.put || []).concat((p.pics || []).map(q => Object.assign({}, q, {pic: true, x0: q.x, x1: q.x + q.w, y0: q.y, y1: q.y + q.h})));
+    its.forEach(it => { if (it.fn && !/symbol|dingbat|^(?:[A-Z]{6}\+)?(?:wingding|webding|cm(?:mi|sy|ex))|math/i.test(it.fn)) it.font = pdtFontOf(it.fn, it.f).name; if (it.c && /^[0-3].[0-3].[0-3].$/.test(it.c) && Math.max(...[0, 2, 4].map(k => parseInt(it.c.slice(k, k + 2), 16))) < 0x38) delete it.c; });   // (black, or close to it, is what words are anyway)
+    return its;
+  });
+  const run = pdtRunning(pages); pdtRepeats(pages, run);
+  const all = pages.flat(), chars = [], seen = {t: 0, h: 0, c: 0}; all.forEach(it => { for (let k = 0; k < it.str.length; k++) chars.push(it.fs); if (it.f) seen[it.f] += it.str.length; });
   const mid = pdtMode(chars, 0.5) || 11, known = all.some(it => it.w > 0), W0 = pages.length ? pages[0].W : 612;
   const words = new Set(all.flatMap(it => it.str.toLowerCase().match(/[a-zà-ÿ]+(?:-[a-zà-ÿ]+)*/g) || []));
-  const page = pages.map(its => { const rows = pdtRows(its), x0 = Math.min(...rows.map(r => r.segs[0].x0)), x1 = Math.max(...rows.flatMap(r => r.segs.map(s => s.x1))); return {its, regs: pdtRegions(rows, x0, x1, 0)}; });
-  // the text's own left and right edges: shared by the pages, for the lines that run across them
-  const wide = page.flatMap(p => { const c = p.regs.filter(g => g.col), a = Math.min(...c.map(g => g.x0)) + 1, z = Math.max(...c.map(g => g.x1)) - 1; return p.regs.filter(g => !g.col || g.x0 < a || g.x1 > z).flatMap(g => g.rows.map(r => ({a: !g.col || g.x0 < a ? r.segs[0].x0 : null, z: !g.col || g.x1 > z ? r.segs[r.segs.length - 1].x1 : null}))); }), lefts = wide.map(r => r.a).filter(v => v != null), ends = wide.map(r => r.z).filter(v => v != null);
+  // (a table, picture or rule is a row of its own, at its top edge)
+  const page = pages.map(its => {
+    const text = pdtRows(its), rows = text.concat(its.put.map(q => ({y: q.y1, fs: -1, items: [], put: q, segs: [{y: q.y1, fs: -1, x0: q.x0, x1: q.x1, items: []}]}))).sort((a, b) => b.y - a.y), from = text.length ? text : rows;
+    const regs = pdtRegions(rows, Math.min(...from.map(r => r.segs[0].x0)), Math.max(...from.flatMap(r => r.segs.map(s => s.x1))), 0); regs.forEach(g => { g.bands = its.bands; g.read = its.read; }); return {its, regs};
+  });
+  // real columns: side by side, each to the right of the one before (and a page whose text stays in the first column goes on with them)
+  const ofText = g => g.rows.filter(r => !r.put), spanOf = g => { const t = ofText(g).length ? ofText(g) : g.rows; return [Math.min(...t.map(r => r.segs[0].x0)), Math.max(...t.map(r => r.segs[r.segs.length - 1].x1))]; }; let lastSet = null;
+  page.forEach(p => p.regs.forEach(g => {
+    if (g.set) { const st = g.set; if (st.n == null) { const sp = st.regs.map(spanOf); st.n = sp.every((q, k) => !k || sp[k - 1][1] <= q[0] + 1) ? sp.length : 1; st.gap = st.n > 1 ? Math.max(8, Math.min(60, pdtMid2(sp.slice(1).map((q, k) => q[0] - sp[k][1])))) : 0; st.sp = sp; st.step = st.n > 1 ? pdtMid2(sp.slice(1).map((q, k) => q[0] - sp[k][0])) : 0; } lastSet = st; return; }
+    if (!lastSet || lastSet.n < 2 || ofText(g).length < 2) return; const [a, z] = spanOf(g), q = lastSet.sp[0]; if (a > q[0] - 3 && z < q[1] + 3) { g.col = true; g.x0 = q[0]; g.x1 = q[1]; g.set = {n: lastSet.n, gap: lastSet.gap, step: lastSet.step, sp: lastSet.sp, regs: [g]}; }
+  }));
+  // the text's own left and right edges: shared by the pages (of one size), for the lines that run across them
+  const edgesOf = some => {
+  const wide = some.flatMap(p => { const c = p.regs.filter(g => g.col), a = Math.min(...c.map(g => g.x0)) + 1, z = Math.max(...c.map(g => g.x1)) - 1; return p.regs.filter(g => !g.col || g.x0 < a || g.x1 > z).flatMap(g => ofText(g).map(r => ({a: !g.col || g.x0 < a ? r.segs[0].x0 : null, z: !g.col || g.x1 > z ? r.segs[r.segs.length - 1].x1 : null}))); }), lefts = wide.map(r => r.a).filter(v => v != null), ends = wide.map(r => r.z).filter(v => v != null);
   const edge = (xs, lo) => { const c = xs.slice().sort((a, b) => lo ? a - b : b - a); const v = c.find(v => c.filter(q => Math.abs(q - v) < 2).length >= Math.min(2, c.length)); return v == null ? c[0] : v; };
-  const docL = lefts.length ? edge(lefts, true) : 72, far = ends.length ? Math.max(...ends) : W0 - 72;
-  const docR = ends.filter(v => far - v < mid * 3).length >= Math.max(3, ends.length * 0.25) ? far : Math.max(far, docL < W0 * 0.3 ? W0 - docL : far);
-  const gaps = []; page.forEach(p => p.regs.forEach(g => g.rows.forEach((r, k) => { const q = g.rows[k - 1]; if (q && Math.abs(q.fs - mid) < 0.8 && Math.abs(r.fs - mid) < 0.8 && q.y - r.y > mid * 0.8 && q.y - r.y < mid * 3.2) gaps.push(q.y - r.y); })));
-  const pitch0 = pdtMode(gaps, 0.5) || mid * 1.2, nums = [], just = {y: 0, n: 0}, blocks = [], low = Math.min(...page.flatMap(p => p.its.map(it => it.y)), 1e9);
+  const W1 = some[0] ? some[0].its.W : W0, docL = lefts.length ? edge(lefts, true) : 72, far = ends.length ? Math.max(...ends) : W1 - 72;
+  const docR = ends.filter(v => far - v < mid * 3).length >= Math.max(3, ends.length * 0.25) ? far : Math.max(far, docL < W1 * 0.3 ? W1 - docL : far);
+  // (out: where the text may go in Word. The longest line rarely fills the page, and Word may need a hair more for it)
+  return {docL, docR, out: W1 - docR >= docL - 1 && W1 - docR - docL < mid * 1.6 ? W1 - docL : docR + 1.5};
+  };
+  const sizes = []; page.forEach(p => { const z = sizes.find(q => Math.abs(q.W - p.its.W) < 8 && Math.abs(q.H - p.its.H) < 8) || (sizes.push({W: p.its.W, H: p.its.H, of: []}), sizes[sizes.length - 1]); z.of.push(p); p.size = z; }); sizes.forEach(z => Object.assign(z, edgesOf(z.of)));
+  let {docL, docR} = sizes[0] || {docL: 72, docR: W0 - 72};
+  const gaps = []; page.forEach(p => p.regs.forEach(g => g.rows.forEach((r, k) => { const q = g.rows[k - 1]; if (q && q.fs > 0 && r.fs > 0 && Math.abs(q.fs - mid) < 0.8 && Math.abs(r.fs - mid) < 0.8 && q.y - r.y > mid * 0.8 && q.y - r.y < mid * 3.2) gaps.push(q.y - r.y); })));
+  const pitch0 = pdtMode(gaps, 0.5) || mid * 1.2, nums = [], just = {y: 0, n: 0}, blocks = [], low = Math.min(...page.flatMap(p => p.its.map(it => it.y).concat(p.its.put.map(q => q.y0))), 1e9);
 
   let refs = false;   // in a list of sources (Works Cited, References): each entry's first line is at the margin, the rest go in
   function regionBlocks(g, H){
-    const out = [], rows = g.rows, L = g.col ? Math.min(...rows.map(r => r.segs[0].x0)) : Math.min(docL, ...rows.map(r => r.segs[0].x0).filter((v, k, a) => a.filter(q => Math.abs(q - v) < 2).length > 1)), R0 = g.col ? Math.max(...rows.map(r => r.segs[r.segs.length - 1].x1)) : docR;
+    const out = [], rows = ofText(g), some = rows.length ? rows : g.rows, L = g.col ? Math.min(...some.map(r => r.segs[0].x0)) : Math.min(docL, ...rows.map(r => r.segs[0].x0).filter((v, k, a) => a.filter(q => Math.abs(q - v) < 2).length > 1)), R0 = g.col ? Math.max(...some.map(r => r.segs[r.segs.length - 1].x1)) : docR;
+    // tables, pictures and rules wait for their turn: above the row they come before, or after the paragraph they're beside
+    // a picture with lines of text beside it stays beside them: the text goes around it
+    const aside = new Map(); g.rows.forEach(r => {
+      const q = r.put; if (!q || !q.pic) return; const by = rows.filter(t => t.y + t.fs * 0.3 > q.y0 && t.y + t.fs * 0.3 < q.y1); if (by.length < 2) return;
+      const right = by.every(t => t.segs[0].x0 > q.x1 - 3), left = by.every(t => t.segs[t.segs.length - 1].x1 < q.x0 + 3); if (!right && !left) return; aside.set(q, by[0]);
+      const sh = right ? Math.min(...by.map(t => t.segs[0].x0)) - L : 0; by.forEach(t => { t.sh = sh; t.edge = right ? R0 - sh : q.x0 - 6; if (sh) t.segs.forEach(z => { z.x0 -= sh; z.x1 -= sh; z.items = z.items.map(it => Object.assign({}, it, {x: it.x - sh})); }); });
+    });
+    const puts = g.rows.filter(r => r.put && !aside.has(r.put)).map(r => ({q: r.put, before: g.rows.slice(g.rows.indexOf(r)).find(x => !x.put) || null})), held = []; let under = null;
+    // (how far apart two lines are with no room added: what's under the first one's letters, and the height of the second)
+    const need = (a, b) => Math.abs(a - b) < 0.6 ? pitch0 * Math.max(a, b) / mid : a * 0.22 + (b > mid * 1.25 ? b * 1.17 : pitch0 * b / mid) - b * 0.22;
+    const room = (v, most) => Math.max(0, Math.min(most || 40, Math.round(v * 2) / 2));
+    function place(q, above, by){
+      const c = (q.x0 + q.x1) / 2, mid2 = Math.abs((q.x0 - L) - (R0 - q.x1)) < (q.cells ? 6 : 30) && q.x0 - L > 8, gap = above != null ? room(above - q.y1, by && 200) : null, l = out[out.length - 1];
+      if (q.pic && l && l.pic && l.q && (q.x0 >= l.q.x1 - 2 || q.x1 <= l.q.x0 + 2) && Math.min(q.y1, l.q.y1) - Math.max(q.y0, l.q.y0) > Math.min(q.y1 - q.y0, l.q.y1 - l.q.y0) * 0.5) { const all2 = l.all.concat(q).sort((a, b) => a.x0 - b.x0); Object.assign(l, {all: all2, more: all2.slice(1), gaps: all2.slice(1).map((q, k) => q.x0 - all2[k].x1), w: all2[0].w, h: all2[0].h, data: all2[0].data, type: all2[0].type, q: {x0: all2[0].x0, x1: all2[all2.length - 1].x1, y0: Math.min(l.q.y0, q.y0), y1: Math.max(l.q.y1, q.y1)}}); l.al = Math.abs((l.q.x0 - L) - (R0 - l.q.x1)) < 30 ? "center" : ""; l.ind = l.al ? 0 : Math.max(0, l.q.x0 - L); under = Math.min(under, q.y0); return; }
+      const b = Object.assign({t: "", y: q.y1, fs: mid}, q, {q}); if (q.pic) b.all = [q]; delete b.x0; delete b.x1; delete b.y0; delete b.y1;
+      if (q.rule) { b.ind = room(q.x0 - L); b.right = room(R0 - q.x1); b.before = gap; } else if (q.pic) { b.al = mid2 || Math.abs((c - L) - (R0 - c)) < 30 ? "center" : ""; if (!b.al && q.x0 - L > 8) b.ind = q.x0 - L; if (gap != null) { b.before = gap; b.after = 0; } }
+      else { b.t = q.cells.map(x => x.paras.map(p => pdtText(p.runs)).join(" ")).join(" | "); if (mid2) b.al = "center"; else b.ind = Math.max(-20, q.x0 - L); if (gap > 1 && l) { if (l.cells || l.rows) l.space = gap; else l.after = gap; } }
+      out.push(b); under = q.y0;
+    }
     rows.forEach(r => {
       const s0 = r.segs[0], one = s0.items[0], alone = r.segs.length > 1 && s0.items.length === 1, t0 = one.str.trim(), t = pdtSegText(s0), nx = r.segs[1];
       // a list's bullet or number: apart from its words, or at the front of them
@@ -127828,7 +127948,7 @@ function pdtParagraphs(pages, info){
     for (let i = 0; i < rows.length;) {
       let j = i + 1; while (j < rows.length && rows[j - 1].y - rows[j].y < Math.max(rows[j].fs, rows[j - 1].fs) / mid * pitch0 * 1.3 && Math.abs(rows[j].fs - rows[i].fs) < 0.6) j++;
       const own = Math.max(...rows.slice(i, j).map(r => r.x1)); let tight = 0; for (let k = i; k < j - 1; k++) if (own - rows[k].x1 < rows[k + 1].word + mid * 0.3) tight++;
-      const R = known && j - i >= 4 && own < R0 - mid * 2 && own - L > (R0 - L) * 0.45 && tight >= (j - i - 1) * 0.85 ? own : R0; for (let k = i; k < j; k++) rows[k].R = R; i = j;
+      const R = known && j - i >= 4 && own < R0 - mid * 2 && own - L > (R0 - L) * 0.45 && tight >= (j - i - 1) * 0.85 ? own : R0; for (let k = i; k < j; k++) rows[k].R = rows[k].edge != null ? rows[k].edge : R; i = j;
     }
     const mids = r => { const a = r.x - L, z = r.R - r.x1; return Math.abs(a - z) < Math.max(5, r.fs * 0.6) && a > r.fs * 1.6 || r.fs > mid * 1.25 && a > 6 && Math.abs(a - z) < 2.5; };
     // room left at the end of a line: a line where the next word would have fit is the end of its paragraph
@@ -127838,39 +127958,46 @@ function pdtParagraphs(pages, info){
     const midway = (q, r) => /^[a-zà-ÿ(]/.test(r.t) && !/[.!?:;]["”’)]?$/.test(q.t) && q.x1 - q.x > (q.R - L) * 0.55;
     const short = (q, r) => q.x1 > q.x && r.word > 0 && !midway(q, r) && (mids(q) && mids(r) ? (q.R - L) - (q.x1 - q.x) : q.R - q.x1) > r.word + q.fs * (dent && Math.abs(r.x - L) < 2 && Math.abs(q.x - L) < 2 ? 3 : 0.55);
     let cur = null, prev = null; const stack = [];
-    const close = () => { if (cur) finish(cur); cur = null; };
+    const close = () => { if (cur) finish(cur); cur = null; held.splice(0).forEach(q => place(q, null)); };
     function finish(c){
       const ls = c.lines, n = ls.length, f = ls[0], fs = c.fs, r2 = ls[1];
       const plainW = f.R - L, centred = known && ls.every(mids), right = known && !centred && ls.every(r => r.R - r.x1 < Math.max(2, r.fs * 0.4) && r.x - L > plainW * 0.3);
       const b = {t: "", runs: c.runs, y: f.y, last: ls[n - 1], fs}; if (c.gap != null) b.before = c.gap;
+      for (const [q, r] of aside) if (ls.includes(r)) (b.float = b.float || []).push(Object.assign({}, q, {dx: q.x0 - L, dy: f.y + fs * 0.95 - q.y1, side: r.segs[0].x0 + (r.sh || 0) > q.x1 - 3 ? "left" : "right"}));
+      if (c.band) { const q = c.band, pad = v => Math.max(1, Math.min(31, Math.round(v))); b.sh = q.c; b.box = {t: pad(q.y1 - f.y - fs * 0.95), b: pad(ls[n - 1].y - fs * 0.25 - q.y0), l: pad(Math.min(...ls.map(r => r.x)) - q.x0), r: 4}; b.boxR = Math.max(0, R0 - q.x1) + 4; }
       if (c.mark) { b.list = c.mark.kind; b.lvl = c.mark.lvl; b.mark = c.mark.t; b.ind = Math.max(0, c.mark.tx - L); b.first = -Math.min(b.ind, Math.max(0, c.mark.tx - c.mark.x)); b.num = c.mark.num; }
       else if (centred) b.al = "center"; else if (right) b.al = "right";
       else if (known) { const rest = n > 1 ? Math.min(...ls.slice(1).map(r => r.x)) : f.x - L > fs * 0.8 && f.x - L < 60 && !g.tight && !c.tabs ? L : f.x, ind = Math.max(0, rest - L), lead = f.x - rest; if (ind > 1.5) b.ind = ind; if (Math.abs(lead) > 1.5) b.first = Math.max(-(b.ind || 0), lead); }
-      if (known && !c.mark && !centred && !right && n > 2) { just.n++; if (ls.slice(0, -1).every(r => Math.abs(r.R - r.x1) < 1.2)) { just.y++; b.just = true; } }
+      if (known && !centred && !right && n > 2) { const e = ls.slice(0, -1).map(r => r.x1); if (!c.mark) just.n++; if (ls.slice(0, -1).every(r => Math.abs(r.R - r.x1) < 1.2) || Math.max(...e) - Math.min(...e) < (n > 3 ? 1 : 0.4)) { if (!c.mark) just.y++; b.just = true; } }
       if (n > 1 && !c.mark) { const pt = (f.y - ls[n - 1].y) / (n - 1); b.pt = pt; }
       b.t = (c.mark && c.mark.num ? c.mark.t + " " : "") + pdtText(b.runs).replace(/\t/g, " ");
       const bold = known && b.runs.every(r => r.b || !r.t.trim()), wc = b.t.split(/\s+/).length;
-      if (c.big) { b.style = fs > mid * 1.7 ? "Heading1" : "Heading2"; b.runs = [{t: pdtText(b.runs)}]; }
+      if (c.big) { b.style = fs > mid * 1.7 ? "Heading1" : "Heading2"; b.runs = pdtAddRuns([], b.runs.map(r => { const o = Object.assign({}, r); delete o.b; return o; })); }
       else if (bold && !c.mark && !c.tabs && n < 3 && wc <= 14 && !/[.,;:]$/.test(b.t)) b.style = fs > mid * 1.08 ? "Heading2" : "Heading3";
       if (b.style && known && !bold) b.runs.forEach(r => { r.plain = true; });
       if (c.tabs) b.tabs = c.tabs;
       if (/^(works cited|references|bibliography|works consulted|sources)$/i.test(b.t.trim())) refs = true; else if (b.style) refs = false;
       else if (refs && known && n === 1 && !b.al && !b.ind && !c.mark && !c.tabs) { b.ind = 36; b.first = -36; }
       if (!c.big && fs < mid * 0.92 && f.y < H * 0.35 && (/^\s*[\d*†‡]/.test(b.t))) b.note = true;
+      // (a floating picture is placed from the top of its paragraph: the room above goes after the one before)
+      const l = out[out.length - 1]; if (b.float && b.before > 0 && l && !l.cells && !l.rows && !l.rule) { l.after = (l.after || 0) + b.before; b.before = 0; }
       out.push(b);
     }
     for (let i = 0; i < rows.length; i++) {
-      const r = rows[i], gap = prev ? prev.y - r.y : 0, want = pitch0 * Math.max(prev ? prev.fs : 0, r.fs) / mid, extra = prev && gap > 0 ? Math.max(0, Math.round(Math.min(40, gap - want) * 2) / 2) : null;
+      const r = rows[i]; for (const w of puts) if (w.before === r) { if (cur && r.y > w.q.y0 + r.fs * 0.3) held.push(w.q); else { close(); place(w.q, prev ? prev.y - prev.fs * 0.25 : under, prev && prev.edge != null); prev = null; } }
+      const gap = prev ? prev.y - r.y : 0, want = pitch0 * Math.max(prev ? prev.fs : 0, r.fs) / mid, extra = prev && gap > 0 ? room(gap - need(prev.fs, r.fs), prev.edge != null && r.edge == null && 200) : under != null && !prev ? room(under - r.y - r.fs * 0.95) : null, band = g.bands && g.bands.find(b => r.x + Math.min(20, (r.x1 - r.x) / 2) > b.x0 && r.x + Math.min(20, (r.x1 - r.x) / 2) < b.x1 && r.y + r.fs * 0.3 > b.y0 && r.y + r.fs * 0.3 < b.y1);
       const tb = known && pdtTableAt(rows, i, mid);
       if (tb) {
         close(); const xs = tb.cols.map(c => c.x0), end = Math.max(R0, ...tb.cols.map(c => c.x1)), from = Math.min(L, xs[0]);
-        out.push({t: tb.rows.map(tr => tr.map(c => [c.s].concat(c.more || []).map(pdtSegText).join(" ")).join(" | ")).join(" / "), cols: tb.cols.map((c, k) => { const a = k ? (tb.cols[k - 1].x1 + c.x0) / 2 : from, z = k < tb.cols.length - 1 ? (c.x1 + tb.cols[k + 1].x0) / 2 : end; return Math.max(24, z - a); }), y: r.y, fs: r.fs, last: rows[tb.end - 1], before: extra,
+        out.push({t: tb.rows.map(tr => tr.map(c => [c.s].concat(c.more || []).map(pdtSegText).join(" ")).join(" | ")).join(" / "), cols: tb.cols.map((c, k) => { const a = k ? (tb.cols[k - 1].x1 + c.x0) / 2 : from, z = k < tb.cols.length - 1 ? (c.x1 + tb.cols[k + 1].x0) / 2 : end; return Math.max(24, z - a); }), y: r.y, fs: r.fs, last: rows[tb.end - 1], before: extra, bare: !!g.read,
+          // (numbers that end at the same place are set to the right, and words in the middle stay there)
+          als: tb.cols.map(c => { const even = k => { const v = c.n.map(k); return Math.max(...v) - Math.min(...v) < 2; }; return c.n.length < 3 || even(s => s.x0) ? "" : even(s => s.x1) ? "right" : even(s => (s.x0 + s.x1) / 2) ? "center" : ""; }),
           rows: tb.rows.map(tr => { const cs = []; tr.forEach(c => { const rs = pdtSegRuns(c.s); (c.more || []).forEach(m => pdtAddRuns(rs, [{t: " "}].concat(pdtSegRuns(m)))); cs[c.k] = rs; }); return cs; })});
         i = tb.end - 1; prev = rows[i]; continue;
       }
       const big = r.fs > mid * 1.25, ended = prev ? short(prev, r) : true, list = r.mark && (r.mark.sure || !cur || ended || !!cur.mark || gap > want * 1.28);
       const next = rows[i + 1], evenly = known && prev && !ended && ((next && Math.abs((r.y - next.y) - gap) < 1) || (cur && cur.lines.length > 1 && Math.abs(cur.lines[cur.lines.length - 2].y - prev.y - gap) < 1));
-      let isNew = !cur || !!list || r.segs.length > 1 && !r.mark || !!cur.tabs || big !== cur.big || Math.abs(r.fs - cur.fs) > cur.fs * 0.12 || gap <= 0 || (gap > want * 1.28 && !evenly) || (known && ended);
+      let isNew = !cur || !!list || (gap > want * 1.15 && !evenly && /[.!?:]["”’)]?$/.test(prev.t) && !/^[a-zà-ÿ]/.test(r.t || "")) || band !== cur.band || r.segs.length > 1 && !r.mark || !!cur.tabs || big !== cur.big || Math.abs(r.fs - cur.fs) > cur.fs * 0.12 || gap <= 0 || (gap > want * 1.28 && !evenly) || (known && ended);
       if (!isNew && !known) isNew = big || Math.abs(r.x - cur.lines[0].x) > r.fs * 2.5;
       if (!isNew && known && !cur.mark && !(mids(prev) && mids(r))) {
         const ls = cur.lines, tol = r.fs * 0.6;
@@ -127880,7 +128007,7 @@ function pdtParagraphs(pages, info){
       }
       if (!isNew && known && cur.mark) isNew = r.x < cur.mark.x - 2;
       if (isNew) {
-        close(); cur = {lines: [r], fs: r.fs, big, gap: extra, runs: []};
+        close(); cur = {lines: [r], fs: r.fs, big, gap: extra, runs: [], band};
         if (list) {
           const mk = r.mark; while (stack.length && stack[stack.length - 1].x > mk.x + 3) stack.pop(); if (!stack.length || stack[stack.length - 1].x < mk.x - 3) stack.push({x: mk.x});
           const lv = stack[stack.length - 1], dot = PDT_DOT.test(mk.t) || /^[-–—*o]$/.test(mk.t);
@@ -127902,63 +128029,72 @@ function pdtParagraphs(pages, info){
       } else { joinLine(cur.runs, r.segs.length > 1 ? r.segs.flatMap((s, k) => (k ? [{t: " "}] : []).concat(pdtSegRuns(s))) : pdtSegRuns(r.segs[0])); cur.lines.push(r); }
       prev = r;
     }
-    close();
+    close(); puts.forEach(w => { if (!w.before) { place(w.q, prev ? prev.y - prev.fs * 0.25 : under, prev && prev.edge != null); prev = null; } });
     return out;
   }
   // a line goes on after the one before: with a space, or without when a word was split at the end (unless it has its hyphen anyway)
   function joinLine(a, b){
     const x = pdtText(a), y = pdtText(b), m = /([a-zà-ÿ]+)-$/i.exec(x), h = /^([a-zà-ÿ]+)/.exec(y);
-    if (m && h) { const l = a[a.length - 1], both = (m[1] + "-" + h[1]).toLowerCase(), one = (m[1] + h[1]).toLowerCase(); if (!words.has(both) || words.has(one)) l.t = l.t.replace(/-$/, ""); }
+    if (m && h) { const l = a[a.length - 1], both = (m[1] + "-" + h[1]).toLowerCase(), one = (m[1] + h[1]).toLowerCase(), like = m[1].length < 5 && [...words].some(w => w.startsWith(m[1].toLowerCase() + "-") && !w.endsWith("-")); if (!(words.has(both) || like) || words.has(one)) l.t = l.t.replace(/-$/, ""); }
     else if (!/[-–—/]$/.test(x) || /\s[-–—]$/.test(x)) pdtAddRuns(a, [{t: " "}].map(r => Object.assign({}, a.length ? {b: a[a.length - 1].b, i: a[a.length - 1].i, f: a[a.length - 1].f} : {}, r)));
     pdtAddRuns(a, b);
   }
   page.forEach((p, pi) => {
-    const mine = [], H = p.its.H;
-    p.regs.forEach(g => { const bs = regionBlocks(g, H); bs.forEach(b => { b.g = g; }); mine.push(bs); });
-    // pictures go in the column they're in, at their height
-    (p.its.pics || []).slice().sort((a, b) => b.y - a.y).forEach(pc => {
-      const top = pc.y + pc.h, cx = pc.x + pc.w / 2, near = p.regs.map((g, k) => ({k, d: (cx >= g.x0 - 5 && cx <= g.x1 + 5 ? 0 : 1000) + Math.max(0, top - g.rows[0].y - 60, g.rows[g.rows.length - 1].y - top)})).sort((a, b) => a.d - b.d)[0], x0 = near && p.regs[near.k].col ? p.regs[near.k].x0 : docL, x1 = near && p.regs[near.k].col ? p.regs[near.k].x1 : docR;
-      const b = Object.assign({t: "", y: top}, pc, {pic: true, al: Math.abs((cx - x0) - (x1 - cx)) < 30 ? "center" : ""}); if (!near) { mine.push([b]); return; }
-      const bs = mine[near.k], at = bs.findIndex(q => q.y < top); bs.splice(at < 0 ? bs.length : at, 0, b);
-    });
+    const mine = [], H = p.its.H; ({docL, docR} = p.size);
+    p.regs.forEach(g => { const bs = regionBlocks(g, H); bs.forEach(b => { b.g = g; b.size = p.size; }); mine.push(bs); });
+    const sides = gs => { const e = gs.flatMap(g => g.rows.map(r => r.put ? [r.put.y1, r.put.y0] : [r.y + r.fs * 0.95, r.y - r.fs * 0.25])); return [Math.max(...e.map(q => q[0])), Math.min(...e.map(q => q[1]))]; }, air = Math.max(0, pitch0 - mid * 1.2);
+    p.regs.forEach((g, k) => { const q = p.regs[k - 1]; if (!q || (q.set && q.set === g.set)) return; const extra = Math.max(0, Math.min(40, Math.round((sides(q.set ? p.regs.filter(x => x.set === q.set) : [q])[1] - sides(g.set ? p.regs.filter(x => x.set === g.set) : [g])[0] - air) * 2) / 2)), l = mine[k - 1][mine[k - 1].length - 1], b = mine[k][0]; if (extra < 1.5 || !l || !b) return; if (g.set && g.set.n > 1 && !l.cells && !l.rows && !l.rule) l.after = Math.max(l.after || 0, extra); else if (b.before == null) b.before = extra; });
     let first = true;
     mine.forEach(bs => {
       if (!bs.length) return;
       // a paragraph that goes on in the next column or on the next page is one paragraph (footnotes at the bottom of the page wait after it)
       let at = blocks.length - 1; while (at >= 0 && blocks[at].note) at--;
-      const a = blocks[at], b = bs[0], joinable = a && a.last && !a.pageBreak && !a.rows && !a.pic && !b.rows && !b.pic && !a.style && !b.style && !b.list && !a.tabs && !b.tabs && !a.al && !b.al && Math.abs(a.fs - b.fs) < 0.6;
+      const a = blocks[at], b = bs[0], joinable = a && a.last && !a.pageBreak && !a.rows && !a.pic && !a.cells && !a.rule && !b.rows && !b.pic && !b.cells && !b.rule && !a.style && !b.style && !b.list && !a.tabs && !b.tabs && !a.al && !b.al && Math.abs(a.fs - b.fs) < 0.6;
       const full = joinable && a.last.x1 > a.last.x && (() => { const r = bs[0].runs, w = /^\S+/.exec(pdtText(r)); return a.last.R - a.last.x1 < Math.max(a.fs * 1.5, (w ? w[0].length : 5) * a.fs * 0.5); })();
       const goesOn = full && !(b.first > 1.5) && (/^[a-zà-ÿ(]/.test(b.t) || !/[.!?:"”’)]$/.test(a.t));
-      if (goesOn) { joinLine(a.runs, b.runs); a.t = pdtText(a.runs); a.last = b.last; a.just = a.just || b.just; a.moved = true; blocks.push(...bs.slice(1)); }
+      // a table that goes on on the next page is one table, with the names of its columns once
+      const q = blocks[blocks.length - 1], sameT = first && pi && q && q.cells && b.cells && q.cols.length === b.cols.length && q.cols.every((w, k) => Math.abs(w - b.cols[k]) < 4) && q.size === b.size && q.q && q.q.y0 < p.its.H * 0.3 && b.q.y1 > p.its.H * 0.7;
+      if (sameT) {
+        const rowOf = (t, r) => t.cells.filter(c => c.r === r).map(c => c.paras.map(x => pdtText(x.runs)).join(" ")).join("|"), again = b.tall.length > 1 && rowOf(q, 0).replace(/\|/g, "") && rowOf(q, 0) === rowOf(b, 0) && b.cells.every(c => c.r || c.rs === 1), n = q.tall.length;
+        q.cells = q.cells.concat(b.cells.filter(c => !again || c.r).map(c => Object.assign({}, c, {r: c.r + n - (again ? 1 : 0)}))); q.tall = q.tall.concat(b.tall.slice(again ? 1 : 0)); q.head = q.head || again; q.q = b.q; q.t += " | " + b.t; blocks.push(...bs.slice(1));
+      }
+      else if (goesOn) { joinLine(a.runs, b.runs); a.t = pdtText(a.runs); a.last = b.last; a.just = a.just || b.just; a.moved = true; blocks.push(...bs.slice(1)); }
       else {
         const pb = blocks[blocks.length - 1], prevIts = pi ? page[pi - 1].its : null;
         // a new page where the PDF's page stopped early (or is a slide): where a page is full, Word starts the next one by itself
-        const bottom = prevIts ? Math.min(low, prevIts.H * 0.14) : 0, ended = prevIts && (!prevIts.length && !prevIts.pics.length || Math.min(...prevIts.map(it => it.y), ...prevIts.pics.map(q => q.y)) > bottom + pitch0 * 3 || prevIts.W > prevIts.H);
-        if (first && pi && pb && (ended || b.style === "Heading1")) blocks.push({pageBreak: true});
+        const bottom = prevIts ? Math.min(low, prevIts.H * 0.14) : 0, ended = prevIts && (!prevIts.length && !prevIts.put.length || Math.min(...prevIts.map(it => it.y), ...prevIts.put.map(q => q.y0)) > bottom + pitch0 * 3 || prevIts.W > prevIts.H);
+        if (first && pi && pb && (ended || b.style === "Heading1")) blocks.push({pageBreak: true, g: b.g, size: b.size});
         if (bs[0] && !(first && pi)) bs[0].before = bs[0].before != null ? bs[0].before : 0;
         blocks.push(...bs);
       }
       first = false;
     });
-    if (first && pi && blocks.length) blocks.push({pageBreak: true});   // (a page with nothing on it)
+    if (first && pi && blocks.length) blocks.push({pageBreak: true, g: blocks[blocks.length - 1].g, size: p.size});   // (a page with nothing on it)
   });
   const allJust = just.n > 1 && just.y >= just.n * 0.6;
   const fam = seen.c > seen.t && seen.c > seen.h ? "c" : seen.t >= seen.h && seen.t ? "t" : "h", names = new Map(); all.forEach(it => { if (it.fn) names.set(it.fn, (names.get(it.fn) || 0) + it.str.length); });
   const font = pdtFontOf(([...names].sort((a, b) => b[1] - a[1])[0] || [""])[0], fam), mult = pt => { const v = pt / (mid * font.k); return [1, 1.15, 1.5, 2].find(k => Math.abs(v - k) < k * 0.06) || Math.max(1, Math.min(3, Math.round(v * 20) / 20)); };
   const base = mult(pitch0);
-  const res = blocks.map(b => {
-    if (b.pageBreak) return b;
-    if (b.pic) { const {t, y, g, last, ...o} = b; void t; void y; void g; void last; return Object.assign(o, {t: ""}); }
+  const tidy = runs => runs.forEach(r => { if (r.font === font.name || (r.f === "c" && r.font === "Courier New")) delete r.font; });
+  // where the layout changes: another number of columns, or pages of another size
+  const parts = []; let at = null; blocks.forEach((b, k) => { const set = b.g && b.g.set, n = set && set.n > 1 ? set.n : 1, z = b.size || sizes[0]; if (!at || at.n !== n || at.z !== z) { at = {k, n, z, gap: n > 1 ? Math.max(8, Math.min(set.gap, n * set.step - (z.out - z.docL)) || set.gap) : 0, next: !!at && at.z !== z}; parts.push(at); } });
+  const cut = parts.length > 1 || (parts[0] && parts[0].n > 1) ? new Map(parts.map(q => [q.k, {sect: {n: q.n, gap: q.gap, next: q.next, W: q.z.W, H: q.z.H, left: q.z.docL, right: q.z.W - q.z.out}}])) : new Map();
+  const start = cut.get(0); cut.delete(0);   // (how the document starts is the caller's: info.sect)
+  const res = blocks.flatMap((b, k) => { const c = cut.get(k); return (c ? [c] : []).concat(c && c.sect.next && b.pageBreak ? [] : [one(b)]); });
+  function one(b){
+    if (b.pageBreak) return {pageBreak: true};
+    if (b.pic || b.cells || b.rule) { const {y, g, last, q, size, all: many, ...o} = b; void many; void y; void g; void last; void q; void size; if (b.cells) b.cells.forEach(c => c.paras.forEach(p => tidy(p.runs))); else o.t = ""; return o; }
+    if (b.runs) tidy(b.runs); if (b.rows) b.rows.forEach(r => r.forEach(c => { if (c) tidy(c); }));
     const o = {t: b.t}; if (b.style) o.style = b.style;
-    ["rows", "cols", "runs", "list", "lvl", "num", "ind", "first", "al", "tabs", "note"].forEach(k => { if (b[k] != null && b[k] !== "") o[k] = b[k]; });
+    ["rows", "cols", "als", "bare", "runs", "list", "lvl", "num", "ind", "first", "al", "tabs", "note", "sh", "box", "boxR", "float", "after"].forEach(k => { if (b[k] != null && b[k] !== "") o[k] = b[k]; });
     o.fs = Math.round(b.fs * 2) / 2; if (b.before > 1.5) o.before = b.before; else if (b.style) o.before = 0;
-    if (!b.al && !b.style && !b.list && !b.tabs && !b.rows && (b.just || allJust)) o.al = "both";
-    if (b.style) o.line = 1; else if (b.pt && !b.moved && Math.abs(mult(b.pt) - base) > 0.12) o.line = mult(b.pt);
+    if (!b.al && !b.style && !b.tabs && !b.rows && (b.just || allJust)) o.al = "both";
+    if (b.style) { o.line = 1; if (o.after == null) o.after = 0; } else if (b.pt && !b.moved && Math.abs(mult(b.pt) - base) > 0.12) o.line = mult(b.pt);
     return o;
-  });
+  }
   // (the room above and below the words, for the document's margins)
-  const H0 = pages.length ? pages[0].H : 792, tops = page.filter(p => p.its.length).map(p => p.its.H - Math.max(...p.its.map(it => it.y + it.fs * 0.9))), room = (v, d) => Math.max(36, Math.min(108, Number.isFinite(v) ? v : d));
-  if (info) Object.assign(info, {run, fs: mid, line: base, font: font.name, nums, W: W0, H: H0, left: Math.max(36, Math.min(W0 * 0.3, docL)), right: Math.max(36, Math.min(W0 * 0.3, W0 - docR)), top: room(Math.min(...tops), 72), bottom: room(Math.min(low - 3, 72), 72)});
+  const H0 = pages.length ? pages[0].H : 792, tops = page.filter(p => p.its.length || p.its.put.length).map(p => p.its.H - Math.max(...p.its.map(it => it.y + it.fs * 0.9), ...p.its.put.map(q => q.y1))), room = (v, d) => Math.max(36, Math.min(108, Number.isFinite(v) ? v : d));
+  if (info) Object.assign(info, {sect: start && start.sect, run, fs: mid, line: base, font: font.name, nums, W: W0, H: H0, left: Math.max(36, Math.min(W0 * 0.3, (sizes[0] || {docL}).docL)), right: Math.max(36, Math.min(W0 * 0.3, W0 - (sizes[0] || {out: docR}).out)), top: room(Math.min(...tops), 72), bottom: room(Math.min(low - 3, 72), 72)});
   return res;
 }
 // Word's list numbering (word/numbering.xml): numId -> {abs: the list it belongs to, lv: its levels' format, start and text ("%1."),
@@ -128138,6 +128274,79 @@ function pdtReadDocx(xml, rels, numXml, styXml, themeXml){
 }
 // The words of some runs as pieces to lay out: each word with the space after it and its own style (a tab is a piece of its own)
 function pdtTokens(runs){ const out = []; runs.forEach(r => { if (r.note || r.self) { out.push(Object.assign({}, r)); return; } String(r.t).split(/(\n|\t| +)/).forEach(w => { if (!w) return; if (w === "\n") out.push({br: true}); else out.push(Object.assign({}, r, {t: w})); }); }); return out; }
+// the Word file: the document in its own font, size, spacing and margins, its lists, and the PDF's header and footer with live page numbers
+function pdtDocxFiles(blocks, info){
+  const o = Object.assign({font: "Calibri", fs: 11, line: 1.15, nums: [], W: 612, H: 792, left: 72, right: 72, top: 72, bottom: 72, run: {}}, info || {});
+  const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", RN = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", RT = RN + "/", CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.", H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const half = v => Math.round(v * 2), size = v => `<w:sz w:val="${half(v)}"/><w:szCs w:val="${half(v)}"/>`, heads = k => blocks.filter(b => b.style === "Heading" + k).map(b => b.fs).filter(Boolean), mids = [1, 2, 3].map(k => heads(k).sort((a, b) => a - b)).map(v => v[v.length >> 1]), hs = (k, d) => mids[k - 1] || d;
+  blocks.forEach(b => { if (/^Heading/.test(b.style || "") && b.fs && Math.abs(b.fs - hs(b.style.slice(-1), b.fs)) < 0.5) b.fs = o.fs; });   // (a heading at its style's own size needs no size of its own)
+  const sty = (id, name, rpr, lvl) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="60" w:line="240" w:lineRule="auto"/><w:outlineLvl w:val="${lvl}"/></w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+  const styles = H + `<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${o.font}" w:hAnsi="${o.font}" w:cs="${o.font}" w:eastAsia="${o.font}"/>${size(o.fs)}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="${Math.round(o.line * 240)}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>`
+    + sty("Heading1", "heading 1", "<w:b/>" + size(hs(1, o.fs * 1.5)), 0) + sty("Heading2", "heading 2", "<w:b/>" + size(hs(2, o.fs * 1.2)), 1) + sty("Heading3", "heading 3", "<w:b/>" + size(hs(3, o.fs)), 2) + `</w:styles>`;
+  const lists = [{fmt: "•", kind: "bullet", start: 1}, ...o.nums], numbering = H + `<w:numbering xmlns:w="${W}">${lists.map((l, k) => `<w:abstractNum w:abstractNumId="${k}"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="${l.start}"/><w:numFmt w:val="${l.kind || "decimal"}"/><w:lvlText w:val="${pdtX(l.fmt)}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>`).join("")}${lists.map((l, k) => `<w:num w:numId="${k + 1}"><w:abstractNumId w:val="${k}"/></w:num>`).join("")}</w:numbering>`;
+  // a header or footer line: its parts at the left, middle and right, {PAGE} and {PAGES} as Word's own fields
+  const words = (t, fs) => t.split(/(\{PAGES?\})/).map(x => /^\{PAGES?\}$/.test(x) ? `<w:fldSimple w:instr=" ${x === "{PAGE}" ? "PAGE" : "NUMPAGES"} ">${pdtRunXml({t: "1"}, fs)}</w:fldSimple>` : x ? pdtRunXml({t: x}, fs) : "").join("");
+  const band = (tag, parts, line, pic, text) => { const one = parts.length < 2 && !(pic && pic.inl && (!parts[0] || parts[0].al !== (pic.al || "left"))), edge = tag === "hdr" ? "bottom" : "top", al = parts[0] && parts[0].al, tab = "<w:r><w:tab/></w:r>", mark = pic ? pdtPicXml(pic, tag === "hdr" ? 9001 : 9002) : "", mine = pic && pic.inl ? pic.al || "left" : "", at = al => (mine === al ? mark + (parts.some(p => p.al === al) ? "<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>" : "") : "") + parts.filter(p => p.al === al).map(p => words(p.t, p.fs)).join(" "); return H + `<w:${tag} xmlns:w="${W}" xmlns:r="${RN}">${pic && !pic.inl ? `<w:p><w:pPr><w:spacing w:before="0" w:after="80" w:line="240" w:lineRule="auto"/>${pic.al ? `<w:jc w:val="${pic.al}"/>` : ""}</w:pPr>${mark}</w:p>` : ""}<w:p><w:pPr>${line ? `<w:pBdr><w:${edge} w:val="single" w:sz="${Math.max(2, Math.min(96, Math.round(line.w * 8)))}" w:space="4" w:color="${(line.c || "000000").toUpperCase()}"/></w:pBdr>` : ""}${one ? "" : `<w:tabs><w:tab w:val="center" w:pos="${pdtTw(text / 2)}"/><w:tab w:val="right" w:pos="${pdtTw(text)}"/></w:tabs>`}<w:spacing w:line="240" w:lineRule="auto"/>${one && al ? `<w:jc w:val="${al}"/>` : ""}</w:pPr>${one ? (pic && pic.inl ? mark + "<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>" : "") + (parts[0] ? words(parts[0].t, parts[0].fs) : "") : at("left") + tab + at("center") + tab + at("right")}</w:p></w:${tag}>`; };
+  // (made for the Word of today: without this it opens as an older document, and tables are set a little to the left)
+  const settings = H + `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
+  const parts = [["word/styles.xml", "styles", styles], ["word/numbering.xml", "numbering", numbering], ["word/settings.xml", "settings", settings]], pics = [], own = [], ext = b => b.type === "image/png" ? "png" : "jpg", REL = (id, t, to, out) => `<Relationship Id="${id}" Type="${RT}${t}" Target="${to}"${out ? ' TargetMode="External"' : ""}/>`, RELS = xs => H + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${xs}</Relationships>`;
+  const keep = b => { const nm = `media/image${pics.length + 1}.${ext(b)}`; pics.push({name: nm, data: b.data}); return nm; };
+  // (its tabs depend on how wide the page is, so pages of another size have their own)
+  const m = (v, w) => Math.max(36, Math.min(w * 0.3, v)), geo = q => { const w = q && q.W || o.W, h = q && q.H || o.H, own2 = Math.abs(w - o.W) > 8 || Math.abs(h - o.H) > 8; return {w, h, l: own2 && q.left != null ? m(q.left, w) : o.left, r: own2 && q.right != null ? m(q.right, w) : o.right}; }, bySize = new Map();
+  [o.sect].concat(blocks.map(b => b.sect).filter(Boolean)).forEach(q => {
+    const g = geo(q), key = Math.round(g.w) + "x" + Math.round(g.h); if (bySize.has(key)) return; let refs = ""; const no = bySize.size + 1;
+    [["head", "hdr", "header"], ["foot", "ftr", "footer"]].forEach(([k, tag, nm]) => { const u = o.run || {}, p = u[k + "Pic"] && u[k + "Pic"].data ? Object.assign({}, u[k + "Pic"], {rel: "rId1", inl: !!u[k + "Y"] && u[k + "Pic"].y0 < u[k + "Y"][0] && u[k + "Pic"].y1 > u[k + "Y"][1]}) : null; if (!u[k] && !u[k + "Rule"] && !p) return; if (p) own.push({name: `word/_rels/${nm}${no}.xml.rels`, data: RELS(REL("rId1", "image", keep(p)))}); parts.push([`word/${nm}${no}.xml`, nm, band(tag, u[k] || [], u[k + "Rule"], p, g.w - g.l - g.r)]); refs += `<w:${nm}Reference w:type="default" r:id="rId${parts.length}"/>`; });
+    bySize.set(key, refs);
+  });
+  const rels = parts.map((p, k) => REL("rId" + (k + 1), p[1], p[0].slice(5))), add = (t, to, out) => { const id = "rId" + (rels.length + 1); rels.push(REL(id, t, to, out)); return id; };
+  blocks.forEach(b => { if (b.pic || b.float) (b.pic ? [b].concat(b.more || []) : b.float).forEach(q => { if (q.data) q.rel = add("image", keep(q)); }); });
+  // links: one for each address
+  const links = new Map(), linked = runs => (runs || []).forEach(r => { if (!r.href) return; if (!links.has(r.href)) links.set(r.href, add("hyperlink", pdtX(r.href), true)); r.rel = links.get(r.href); });
+  blocks.forEach(b => { linked(b.runs); (b.rows || []).forEach(r => r.forEach(linked)); (b.cells || []).forEach(c => c.paras.forEach(p => linked(p.runs))); });
+  const far = (k, room) => { const u = o.run || {}, y = u[k + "Y"], p = u[k + "Pic"], h = y ? y[2] : o.H, v = k === "head" ? h - Math.max(y ? y[0] : 0, p ? p.y1 : 0) : Math.min(y ? y[1] : 1e9, p ? p.y0 : 1e9); return Math.max(14, Math.min(room - 12, Number.isFinite(v) && v > 0 && v < 200 && (y || p) ? v : Math.min(36, room / 2))); };
+  // how a part of the document is laid out: its page, margins and columns (the first part also has the header and footer, for all of them)
+  let nth = 0; const sectOf = st => { const q = st || o.sect || {n: 1}, {w, h, l, r} = geo(q), first = !nth++; return `<w:sectPr>${first || q.next ? bySize.get(Math.round(w) + "x" + Math.round(h)) || "" : ""}${first || q.next ? "" : '<w:type w:val="continuous"/>'}<w:pgSz w:w="${pdtTw(w)}" w:h="${pdtTw(h)}"${w > h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${pdtTw(o.top)}" w:right="${pdtTw(r)}" w:bottom="${pdtTw(o.bottom)}" w:left="${pdtTw(l)}" w:header="${pdtTw(far("head", o.top))}" w:footer="${pdtTw(far("foot", o.bottom))}" w:gutter="0"/>${first && o.run && (o.run.start || 1) !== 1 ? `<w:pgNumType w:start="${o.run.start}"/>` : ""}${q.n > 1 ? `<w:cols w:num="${q.n}" w:space="${pdtTw(q.gap || 18)}"/>` : ""}</w:sectPr>`; };
+  const body = pdtDocxBody(blocks, o.fs, sectOf), sect = sectOf((blocks.filter(b => b.sect).pop() || {}).sect);
+  const over = (n, t) => `<Override PartName="/${n}" ContentType="${CT}${t}+xml"/>`, PK = "http://schemas.openxmlformats.org/package/2006/";
+  return [
+    {name: "[Content_Types].xml", data: H + `<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>${over("word/document.xml", "document.main")}${parts.map(p => over(p[0], p[1])).join("")}</Types>`},
+    {name: "_rels/.rels", data: H + `<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${RT}officeDocument" Target="word/document.xml"/></Relationships>`},
+    {name: "word/document.xml", data: H + `<w:document xmlns:w="${W}" xmlns:r="${RN}"><w:body>${body}${sect}</w:body></w:document>`},
+    {name: "word/_rels/document.xml.rels", data: RELS(rels.join(""))}, ...own,
+    ...parts.map(p => ({name: p[0], data: p[2]})), ...pics.map(p => ({name: "word/" + p.name, data: p.data}))
+  ];
+}
+/* "Looks the Same": each page is a picture of itself without its words, and its words are text on top, every line in its own place.
+   pages: as for pdtParagraphs, with back (the picture, {data, type}, or none when there's nothing but words); fit(words, font, size, bold,
+   italic): how wide Word will draw them, for fonts Word has to replace */
+function pdtSameFiles(pages, fit){
+  const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", RN = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", RT = RN + "/", CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.", A = "http://schemas.openxmlformats.org/drawingml/2006/", H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', PK = "http://schemas.openxmlformats.org/package/2006/";
+  const rels = [], media = [], links = new Map(), add = (t, to, out) => { const id = "rId" + (rels.length + 1); rels.push(`<Relationship Id="${id}" Type="${RT}${t}" Target="${to}"${out ? ' TargetMode="External"' : ""}/>`); return id; };
+  const styles = H + `<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" w:eastAsia="Arial"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
+  const settings = H + `<w:settings xmlns:w="${W}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
+  add("styles", "styles.xml"); add("settings", "settings.xml");
+  const body = pages.map((p, n) => {
+    const PW = p.W || 612, PH = p.H || 792, its = p.filter(it => it.str && it.str.trim()).map(it => { const o = Object.assign({}, it), f = pdtFontOf(it.fn, it.f); o.font = f.name; o.sure = !!f.sure; if (o.c && /^0{6}$/.test(o.c)) delete o.c; return o; }), rows = pdtRows(its), nx = pages[n + 1];
+    const lines = rows.flatMap((r, k) => r.segs.map(s => {
+      // (a line is as tall as there's room for, so no two of them overlap, which Word would push apart)
+      const under = rows.slice(k + 1).find(q => q.segs.some(x => x.x0 < s.x1 && x.x1 > s.x0)), h = Math.max(s.fs * 0.95, Math.min(s.fs * 1.25, under ? r.y - under.y : 1e9)), w = s.x1 - s.x0, runs = pdtSegRuns(s);
+      const sure = s.items.every(it => it.sure), wide = fit && !sure && w > 0 ? runs.reduce((v, q) => v + fit(q.t, q.font || "Arial", s.fs, q.b, q.i), 0) : 0, k2 = wide ? Math.max(66, Math.min(140, Math.round(w / wide * 100))) : 100; if (Math.abs(k2 - 100) > 2) runs.forEach(q => { q.w = k2; });
+      runs.forEach(q => { delete q.u; delete q.st; delete q.hl; if (q.href) { if (!links.has(q.href)) links.set(q.href, add("hyperlink", pdtX(q.href), true)); q.rel = links.get(q.href); } });
+      return `<w:p><w:pPr><w:framePr w:w="${pdtTw(w + Math.max(8, w * 0.05))}" w:h="${pdtTw(h)}" w:hRule="exact" w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="${Math.max(1, pdtTw(s.x0))}" w:y="${Math.max(1, pdtTw(PH - s.y - h * 0.8))}"/><w:spacing w:before="0" w:after="0" w:line="${pdtTw(h)}" w:lineRule="exact"/></w:pPr>${pdtRunsXml(runs, s.fs)}</w:p>`;
+    })).join("");
+    let pic = ""; if (p.back) { const nm = `media/image${media.length + 1}.${p.back.type === "image/png" ? "png" : "jpg"}`; media.push({name: "word/" + nm, data: p.back.data}); const cx = Math.round(PW * 12700), cy = Math.round(PH * 12700), id = n + 1; pic = `<w:r><w:drawing><wp:anchor xmlns:wp="${A}wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${id}" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:wrapNone/><wp:docPr id="${id}" name="Page ${id}"/><a:graphic xmlns:a="${A}main"><a:graphicData uri="${A}picture"><pic:pic xmlns:pic="${A}picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Page ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${add("image", nm)}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`; }
+    // (the page's own paragraph comes after its lines: Word puts them on the page of the paragraph they come before)
+    const sect = `<w:sectPr><w:pgSz w:w="${pdtTw(PW)}" w:h="${pdtTw(PH)}"${PW > PH ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>`, turn = nx && (Math.abs((nx.W || 612) - PW) > 1 || Math.abs((nx.H || 792) - PH) > 1);
+    return `${lines}<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${turn ? sect : ""}</w:pPr>${pic}${nx && !turn ? '<w:r><w:br w:type="page"/></w:r>' : ""}</w:p>${nx ? "" : sect}`;
+  }).join("");
+  const over = (n, t) => `<Override PartName="/${n}" ContentType="${CT}${t}+xml"/>`;
+  return [
+    {name: "[Content_Types].xml", data: H + `<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>${over("word/document.xml", "document.main")}${over("word/styles.xml", "styles")}${over("word/settings.xml", "settings")}</Types>`},
+    {name: "_rels/.rels", data: H + `<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${RT}officeDocument" Target="word/document.xml"/></Relationships>`},
+    {name: "word/document.xml", data: H + `<w:document xmlns:w="${W}" xmlns:r="${RN}"><w:body>${body}</w:body></w:document>`},
+    {name: "word/_rels/document.xml.rels", data: H + `<Relationships xmlns="${PK}relationships">${rels.join("")}</Relationships>`}, {name: "word/styles.xml", data: styles}, {name: "word/settings.xml", data: settings}, ...media
+  ];
+}
 /*PDFTOOLS-END*/
 
 /* Group review: the groundwork only (off). When it's on, a study group's highlights and comments on the same PDF show for everyone in the group.
@@ -128260,6 +128469,12 @@ function reviewMemoryStore(){
     convSay(""); convertOptions();
   }
   const upIco = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>', downIco = upIco.replace("M12 19V5M6 11l6-6 6 6", "M12 5v14M6 13l6 6 6-6"), xIco = upIco.replace("M12 19V5M6 11l6-6 6 6", "M6 6l12 12M18 6L6 18");
+  // (a scan's words are read on this device, as Recognize Text does)
+  const canRead = () => { try { return !!(lib() && lib().ocrHere && lib().ocrHere()); } catch (e) { return false; } };
+  const HOW_NOTE = {
+    get flow(){ return `Keeps headings, lists, tables, columns, links, colors, pictures, the header and page numbers. Charts and drawings come as pictures.${canRead() ? " Scanned pages are read on this device." : ""}`; },
+    same: "Each page's lines, boxes and pictures are one picture behind the text, so they can't be changed. Scanned pages stay pictures: choose Easy to Edit to get their words."
+  };
   function convertOptions(){
     const box = $("#pdtConvOpts"), s = CONV.src; if (!box || !s) return;
     const many = s.files.length > 1, label = s.kind === "img" && many ? `${s.files.length} pictures` : s.files[0].name;
@@ -128267,8 +128482,10 @@ function reviewMemoryStore(){
     if (s.kind === "pdf") box.innerHTML = `<p class="pdt-file"><b>${esc(label)}</b></p>
       <fieldset class="pde-radios"><legend class="lh">Make</legend><label class="pde-chk"><input type="radio" name="pdtTo" value="docx" checked> A Word document (.docx) you can edit</label>
         <label class="pde-chk"><input type="radio" name="pdtTo" value="png"> Pictures of the pages (PNG)</label><label class="pde-chk"><input type="radio" name="pdtTo" value="jpg"> Pictures of the pages (JPEG, smaller)</label></fieldset>
-      <div class="pde-row2">${pages}<label class="f" data-pdt-for="pic" hidden><span class="lh">Picture sharpness</span><select data-pdt="dpi"><option value="72">Screen (72 dpi)</option><option value="150" selected>Good (150 dpi)</option><option value="300">Print (300 dpi)</option></select></label></div>
-      <p class="mini" data-pdt-for="docx">Keeps paragraphs, headings, lists, simple tables, pictures, the header and page numbers. Columns become one column, and charts drawn with lines are left out.</p>
+      <fieldset class="pde-radios" data-pdt-for="docx"><legend class="lh">How it should come out</legend><label class="pde-chk"><input type="radio" name="pdtHow" value="flow" checked> Easy to Edit: paragraphs, lists and tables that move as you type</label>
+        <label class="pde-chk"><input type="radio" name="pdtHow" value="same"> Looks the Same: every line stays in its place, for small changes</label></fieldset>
+      <div class="pde-row2">${pages}${canRead() ? `<label class="f" data-pdt-for="docx"><span class="lh">Language of scanned pages</span><select data-pdt="lang">${SBOCR.LANGS.map(([k, n]) => `<option value="${k}"${k === lib().ocrLang() ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}<label class="f" data-pdt-for="pic" hidden><span class="lh">Picture sharpness</span><select data-pdt="dpi"><option value="72">Screen (72 dpi)</option><option value="150" selected>Good (150 dpi)</option><option value="300">Print (300 dpi)</option></select></label></div>
+      <p class="mini" data-pdt-for="docx" id="pdtHowNote">${esc(HOW_NOTE.flow)}</p>
       <p class="mini" data-pdt-for="pic" hidden>Several pages come as one ZIP.</p>
       <div class="row-actions"><button type="button" class="btn primary" data-pdt="go">Convert and Download</button></div>`;
     else if (s.kind === "img") box.innerHTML = `<p class="pdt-file"><b>${esc(label)}</b></p>
@@ -128308,12 +128525,28 @@ function reviewMemoryStore(){
         const pages = pageList(range, doc.numPages), base = s.files[0].name.replace(/\.pdf$/i, "");
         if (!pages.length) { say(`Those pages aren't in this PDF. It has ${doc.numPages} page${doc.numPages === 1 ? "" : "s"}.`, true); return; }
         if (to === "docx") {
-          const texts = []; for (const n of pages) { if (CONV.stop) break; say(`${spin}Reading page ${n}${pages.length > 1 ? ` (${texts.length + 1} of ${pages.length})` : ""}…${stop}`); texts.push(await pdfPieces(await doc.getPage(n), true)); }
+          const same = (document.querySelector('#pdtConv input[name="pdtHow"]:checked') || {}).value === "same", lang = (document.querySelector('#pdtConv [data-pdt="lang"]') || {}).value, plus = await lib().loadPlus(), texts = [], unread = [], weak = [];
+          for (const n of pages) {
+            if (CONV.stop) break; const where = `page ${n}${pages.length > 1 ? ` (${texts.length + 1} of ${pages.length})` : ""}`; say(`${spin}Reading ${where}…${stop}`); const ab = new AbortController();
+            const read = canRead() && !same ? async () => {
+              const tick = setInterval(() => { if (CONV.stop) ab.abort(); }, 150); say(`${spin}Page ${n} is a scan. Reading its words on this device…${stop}`);
+              try { const r = (await lib().ocrRead(doc, [n], null, ab.signal, {by: "here", lang: lang || "eng"}))[0]; if (r && r.weak) weak.push(n); return r; } catch (err) { if (!CONV.stop) unread.push(n); return null; } finally { clearInterval(tick); }
+            } : null;
+            const page = await doc.getPage(n); texts.push(await pdfPieces(page, {plus, read, same})); page.cleanup();
+          }
           if (CONV.stop) { say("Stopped. Nothing was downloaded."); return; }
+          const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", many = (ns, one, more) => `Page${ns.length === 1 ? "" : "s"} ${esc(listOf(ns))} ${ns.length === 1 ? one : more}`, scans = pages.filter((n, k) => texts[k].scan), bare = pages.filter((n, k) => !texts[k].length && !(texts[k].put || []).length && !texts[k].back);
+          if (same) {
+            if (!texts.some(t => t.length)) { say(scans.length ? "This PDF is a scan, so there's no text to put in its place. Choose Easy to Edit to read its words." : "This PDF has no text to put in a Word file.", true); return; }
+            const meter = document.createElement("canvas").getContext("2d"), fit = (t, font, size, b, i) => { meter.font = `${i ? "italic " : ""}${b ? "bold " : ""}100px "${font}", ${/Times|Georgia|Cambria|Garamond/.test(font) ? "serif" : /Courier/.test(font) ? "monospace" : "sans-serif"}`; return meter.measureText(t).width * size / 100; };
+            await deliverAny(zipMany(pdtSameFiles(texts, fit)), base + ".docx", type); say(`Made ${esc(base)}.docx, with every line in its place.${scans.length ? " " + many(scans, "is a scan, so it's a picture.", "are scans, so they're pictures.") : ""}`); return;
+          }
           const info = {}, blocks = pdtParagraphs(texts, info);
-          if (!blocks.some(b => b.t)) { say("This PDF has no text to put in a Word file. For a scan, open it and use Recognize Text first.", true); return; }
-          const pics = blocks.filter(b => b.pic).length, bare = pages.filter((n, k) => !texts[k].length); await deliverAny(docxOf(blocks, info), base + ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-          say(`Made ${esc(base)}.docx${pics ? `, with ${pics} picture${pics === 1 ? "" : "s"}` : ""}.${bare.length ? ` Page${bare.length === 1 ? "" : "s"} ${esc(listOf(bare))} ${bare.length === 1 ? "has" : "have"} no text (a scan?), so ${bare.length === 1 ? "it's" : "they're"} blank.` : ""}`);
+          if (!blocks.some(b => b.t || b.pic)) { say(unread.length ? "Couldn't read this scan's words. Check your connection and try again." : canRead() ? "No words found in this PDF." : "This PDF has no text to put in a Word file. For a scan, open it and use Recognize Text first.", true); return; }
+          const count = (k, one, more) => k ? `${k} ${k === 1 ? one : more}` : "", pics = blocks.reduce((n, b) => n + (b.pic ? 1 + (b.more || []).length : (b.float || []).length), 0), tables = blocks.filter(b => b.rows || (b.cells && b.cells.length > 1)).length, with_ = [count(tables, "table", "tables"), count(pics, "picture", "pictures")].filter(Boolean).join(" and ");
+          await deliverAny(zipMany(pdtDocxFiles(blocks, info)), base + ".docx", type);
+          const wide = texts.filter(t => t.W > t.H * 1.2).length > texts.length / 2, gone = bare.filter(n => !unread.includes(n)), red = scans.filter(n => !bare.includes(n));
+          say(`Made ${esc(base)}.docx${with_ ? `, with ${with_}` : ""}.${red.length ? ` ${many(red, "was a scan", "were scans")}, read on this device: check names and numbers.` : ""}${weak.length ? ` ${many(weak, "was hard to read.", "were hard to read.")}` : ""}${unread.length ? ` ${many(unread, "couldn't be read, so it's blank.", "couldn't be read, so they're blank.")}` : ""}${gone.length ? ` ${many(gone, canRead() ? "has no words." : "has no text (a scan?), so it's blank.", canRead() ? "have no words." : "have no text (scans?), so they're blank.")}` : ""}${wide && pics ? " For slides, Looks the Same keeps everything in its place." : ""}`);
         } else {
           const files = [], v1 = (await doc.getPage(pages[0])).getViewport({scale: dpi / 72});
           if (pages.length > PIC_PAGES || pages.length * v1.width * v1.height > PIC_PX) { say(`That's too many pictures at once (${pages.length} page${pages.length === 1 ? "" : "s"} at ${dpi} dpi). Pick fewer pages or a lower sharpness.`, true); return; }
@@ -128345,75 +128578,87 @@ function reviewMemoryStore(){
   }
   // 1, 2, 3, 7 as "1-3 and 7"
   const listOf = ns => { const out = []; ns.forEach(n => { const l = out[out.length - 1]; if (l && l[1] === n - 1) l[1] = n; else out.push([n, n]); }); const t = out.map(([a, b]) => a === b ? String(a) : `${a}-${b}`); return t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " and " + t[t.length - 1]; };
-  // the Word file: the document in its own font, size, spacing and margins, its lists, and the PDF's header and footer with live page numbers
-  function docxOf(blocks, info){
-    const o = Object.assign({font: "Calibri", fs: 11, line: 1.15, nums: [], W: 612, H: 792, left: 72, right: 72, top: 72, bottom: 72, run: {}}, info || {});
-    const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", RN = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", RT = RN + "/", CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.", H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-    const half = v => Math.round(v * 2), size = v => `<w:sz w:val="${half(v)}"/><w:szCs w:val="${half(v)}"/>`, heads = k => blocks.filter(b => b.style === "Heading" + k).map(b => b.fs).filter(Boolean), mids = [1, 2, 3].map(k => heads(k).sort((a, b) => a - b)).map(v => v[v.length >> 1]), hs = (k, d) => mids[k - 1] || d;
-    blocks.forEach(b => { if (/^Heading/.test(b.style || "") && b.fs && Math.abs(b.fs - hs(b.style.slice(-1), b.fs)) < 0.5) b.fs = o.fs; });   // (a heading at its style's own size needs no size of its own)
-    const sty = (id, name, rpr, lvl) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="60" w:line="240" w:lineRule="auto"/><w:outlineLvl w:val="${lvl}"/></w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
-    const styles = H + `<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${o.font}" w:hAnsi="${o.font}" w:cs="${o.font}" w:eastAsia="${o.font}"/>${size(o.fs)}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="${Math.round(o.line * 240)}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>`
-      + sty("Heading1", "heading 1", "<w:b/>" + size(hs(1, o.fs * 1.5)), 0) + sty("Heading2", "heading 2", "<w:b/>" + size(hs(2, o.fs * 1.2)), 1) + sty("Heading3", "heading 3", "<w:b/>" + size(hs(3, o.fs)), 2) + `</w:styles>`;
-    const lists = [{fmt: "•", kind: "bullet", start: 1}, ...o.nums], numbering = H + `<w:numbering xmlns:w="${W}">${lists.map((l, k) => `<w:abstractNum w:abstractNumId="${k}"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="${l.start}"/><w:numFmt w:val="${l.kind || "decimal"}"/><w:lvlText w:val="${pdtX(l.fmt)}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>`).join("")}${lists.map((l, k) => `<w:num w:numId="${k + 1}"><w:abstractNumId w:val="${k}"/></w:num>`).join("")}</w:numbering>`;
-    // a header or footer line: its parts at the left, middle and right, {PAGE} and {PAGES} as Word's own fields
-    const text = o.W - o.left - o.right, words = t => t.split(/(\{PAGES?\})/).map(x => /^\{PAGES?\}$/.test(x) ? `<w:fldSimple w:instr=" ${x === "{PAGE}" ? "PAGE" : "NUMPAGES"} "><w:r><w:t>1</w:t></w:r></w:fldSimple>` : x ? pdtRunXml({t: x}) : "").join("");
-    const band = (tag, parts) => { const one = parts.length === 1, tab = "<w:r><w:tab/></w:r>", at = al => parts.filter(p => p.al === al).map(p => words(p.t)).join(" "); return H + `<w:${tag} xmlns:w="${W}"><w:p><w:pPr>${one ? "" : `<w:tabs><w:tab w:val="center" w:pos="${pdtTw(text / 2)}"/><w:tab w:val="right" w:pos="${pdtTw(text)}"/></w:tabs>`}<w:spacing w:line="240" w:lineRule="auto"/>${one ? `<w:jc w:val="${parts[0].al}"/>` : ""}</w:pPr>${one ? words(parts[0].t) : at("left") + tab + at("center") + tab + at("right")}</w:p></w:${tag}>`; };
-    const parts = [["word/styles.xml", "styles", styles], ["word/numbering.xml", "numbering", numbering]], refs = []; let media = 0;
-    [["head", "hdr", "header"], ["foot", "ftr", "footer"]].forEach(([k, tag, nm]) => { if (!o.run || !o.run[k]) return; parts.push([`word/${nm}1.xml`, nm, band(tag, o.run[k])]); refs.push(`<w:${nm}Reference w:type="default" r:id="rId${parts.length}"/>`); });
-    const pics = []; blocks.forEach(b => { if (!b.pic || !b.data) return; const nm = `media/image${++media}.${b.type === "image/png" ? "png" : "jpg"}`; pics.push({name: nm, data: b.data}); b.rel = "rId" + (parts.length + media); b.nm = nm; });
-    const body = pdtDocxBody(blocks, o.fs), sect = `<w:sectPr>${refs.join("")}<w:pgSz w:w="${pdtTw(o.W)}" w:h="${pdtTw(o.H)}"${o.W > o.H ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${pdtTw(o.top)}" w:right="${pdtTw(o.right)}" w:bottom="${pdtTw(o.bottom)}" w:left="${pdtTw(o.left)}" w:header="${pdtTw(Math.min(36, o.top / 2))}" w:footer="${pdtTw(Math.min(36, o.bottom / 2))}" w:gutter="0"/>${o.run && (o.run.start || 1) !== 1 ? `<w:pgNumType w:start="${o.run.start}"/>` : ""}</w:sectPr>`;
-    const over = (n, t) => `<Override PartName="/${n}" ContentType="${CT}${t}+xml"/>`, PK = "http://schemas.openxmlformats.org/package/2006/";
-    return zipMany([
-      {name: "[Content_Types].xml", data: H + `<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>${over("word/document.xml", "document.main")}${parts.map(p => over(p[0], p[1])).join("")}</Types>`},
-      {name: "_rels/.rels", data: H + `<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${RT}officeDocument" Target="word/document.xml"/></Relationships>`},
-      {name: "word/document.xml", data: H + `<w:document xmlns:w="${W}" xmlns:r="${RN}"><w:body>${body}${sect}</w:body></w:document>`},
-      {name: "word/_rels/document.xml.rels", data: H + `<Relationships xmlns="${PK}relationships">${parts.map((p, k) => `<Relationship Id="rId${k + 1}" Type="${RT}${p[1]}" Target="${p[0].slice(5)}"/>`).join("")}${pics.map((p, k) => `<Relationship Id="rId${parts.length + k + 1}" Type="${RT}image" Target="${p.name}"/>`).join("")}</Relationships>`},
-      ...parts.map(p => ({name: p[0], data: p[2]})), ...pics.map(p => ({name: "word/" + p.name, data: p.data}))
-    ]);
-  }
-  // One page of a PDF for pdtParagraphs: its pieces of text as the page is read, and its pictures cut out of a drawing of the page
-  async function pdfPieces(page, withPics){
-    const vp = page.getViewport({scale: 1}), VT = vp.transform, OPS = window.pdfjsLib.OPS, mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
-    const tc = await page.getTextContent(), ol = await page.getOperatorList().catch(() => null), fonts = {};
+  /* One page of a PDF for pdtParagraphs: its pieces of text as the page is read (with form answers, and the words of a scan), and what's
+     drawn between them, worked out by 99-pdf-word.js. o: {plus: that file, read(page): a scan's lines, same: for pdtSameFiles} */
+  async function pdfPieces(page, o){
+    const vp = page.getViewport({scale: 1}), VT = vp.transform, OPS = window.pdfjsLib.OPS, plus = o.plus, near = (a, b) => Math.abs((a - b + 540) % 360 - 180) < 8;
+    const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+    const tc = await page.getTextContent(), ol = await page.getOperatorList().catch(() => null), notes = await page.getAnnotations().catch(() => []), fonts = {};
     for (const it of tc.items) if (it.fontName && !(it.fontName in fonts)) { fonts[it.fontName] = null; try { if (page.commonObjs.has(it.fontName)) fonts[it.fontName] = page.commonObjs.get(it.fontName); } catch (e) {} }
     let its = tc.items.filter(it => typeof it.str === "string" && it.str.trim()).map(it => {
-      const m = mul(VT, it.transform), o = fonts[it.fontName] || {}, name = String(o.name || "").replace(/^[A-Z]{6}\+/, ""), css = (tc.styles[it.fontName] || {}).fontFamily || "", fam = pdeFamOf(name) || (css === "monospace" ? "c" : css === "serif" ? "t" : "h");
-      return {str: it.str, x: m[4], y: m[5], ang: (Math.round(Math.atan2(m[1], m[0]) * 180 / Math.PI) + 360) % 360, w: it.width || 0, fs: Math.round((Math.hypot(it.transform[2], it.transform[3]) || 11) * 100) / 100, f: fam, fn: name, b: /bold|black|heavy|semibold|demi/i.test(name) || !!o.bold, i: /italic|oblique/i.test(name) || !!o.italic};
+      const m = mul(VT, it.transform), f = fonts[it.fontName] || {}, name = String(f.name || "").replace(/^[A-Z]{6}\+/, ""), css = (tc.styles[it.fontName] || {}).fontFamily || "", fam = pdeFamOf(name) || (css === "monospace" ? "c" : css === "serif" ? "t" : "h");
+      return {str: it.str, x: m[4], y: m[5], ang: (Math.round(Math.atan2(m[1], m[0]) * 180 / Math.PI) + 360) % 360, w: it.width || 0, fs: Math.round((Math.hypot(it.transform[2], it.transform[3]) || 11) * 100) / 100, f: fam, fn: name, b: /bold|black|heavy|semibold|demi/i.test(name) || !!f.bold, i: /italic|oblique/i.test(name) || !!f.italic, t3: !!f.isType3Font};
     });
+    // a page with no words of its own, or only signs that aren't letters (the PDF doesn't say which they are), is read from its picture
+    const said = its.map(it => it.str).join("").replace(/\s/g, ""), odd = (said.match(/[\ufffd\ue000-\uf8ff\u0000-\u001f]/g) || []).length; let scan = null;
+    if (o.read && (said.length < 3 || (said.length > 20 && odd > said.length * 0.3)) && ol && ol.fnArray.length > 3) { scan = await o.read(page); if (scan && scan.lines.length) its = scanPieces(scan.lines, vp); }
     // a page whose words run up, down or upside down is turned to read; a few words set sideways on an upright page (a stamp in the margin) are left out
-    const near = (a, b) => Math.abs((a - b + 540) % 360 - 180) < 8, len = a => its.filter(it => near(it.ang, a)).reduce((s, it) => s + it.str.length, 0), all = its.reduce((s, it) => s + it.str.length, 0), turn = [0, 90, 180, 270].sort((a, b) => len(b) - len(a))[0];
-    let w = vp.width, h = vp.height; const pt = (x, y) => turn === 90 ? [y, w - x] : turn === 180 ? [w - x, h - y] : turn === 270 ? [h - y, x] : [x, y];
+    const len = a => its.filter(it => near(it.ang, a)).reduce((s, it) => s + it.str.length, 0), all = its.reduce((s, it) => s + it.str.length, 0), turn = [0, 90, 180, 270].sort((a, b) => len(b) - len(a))[0];
+    let w = vp.width, h = vp.height; const M = turn === 90 ? [0, -1, 1, 0, 0, w] : turn === 180 ? [-1, 0, 0, -1, w, h] : turn === 270 ? [0, 1, -1, 0, h, 0] : [1, 0, 0, 1, 0, 0], V2 = mul(M, VT), pt = (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
     if (len(turn) > all * 0.8) its = its.filter(it => near(it.ang, turn));
-    its.forEach(it => { [it.x, it.y] = pt(it.x, it.y); }); if (turn === 90 || turn === 270) [w, h] = [h, w];
-    its.forEach(it => { it.y = h - it.y; delete it.ang; });
-    let boxes = [];
-    if (withPics && ol && !turn) {
-      let m = VT.slice(); const st = [];
-      ol.fnArray.forEach((fn, k) => {
-        const a = ol.argsArray[k];
-        if (fn === OPS.save) st.push(m); else if (fn === OPS.restore) m = st.pop() || VT.slice(); else if (fn === OPS.transform) m = mul(m, a);
-        else if (fn === OPS.paintFormXObjectBegin) { st.push(m); if (a && a[0]) m = mul(m, a[0]); } else if (fn === OPS.paintFormXObjectEnd) m = st.pop() || VT.slice();
-        else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) { const xs = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]], b = {x0: Math.max(0, Math.min(...xs)), y0: Math.max(0, Math.min(...ys)), x1: Math.min(w, Math.max(...xs)), y1: Math.min(h, Math.max(...ys))}; if (b.x1 - b.x0 > 4 && b.y1 - b.y0 > 4) boxes.push(b); }
-      });
-      // a picture kept in strips is one picture
-      for (let again = true; again;) { again = false; for (let i = 0; i < boxes.length && !again; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j]; if (a.x0 <= b.x1 + 1.5 && b.x0 <= a.x1 + 1.5 && a.y0 <= b.y1 + 1.5 && b.y0 <= a.y1 + 1.5) { boxes[i] = {x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1)}; boxes.splice(j, 1); again = true; break; } } }
-      const inside = (b, it) => { const cx = it.x + it.w / 2, cy = h - it.y - it.fs * 0.3; return cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1; };
-      // (not a background or a scan of the whole page, a colored panel behind the text, or a tiny bullet)
-      boxes = boxes.filter(b => b.x1 - b.x0 > 24 && b.y1 - b.y0 > 24 && (b.x1 - b.x0) * (b.y1 - b.y0) < w * h * 0.6 && its.filter(it => inside(b, it)).reduce((s, it) => s + it.str.length, 0) < 200);
-      its = its.filter(it => !boxes.some(b => inside(b, it)));
+    if (turn === 90 || turn === 270) [w, h] = [h, w];
+    its.forEach(it => { [it.x, it.y] = pt(it.x, it.y); it.y = h - it.y; delete it.ang; });
+    const tilt = scan ? scanLevel(its, w, h) : 0;
+    const place = (x, y) => { const q = [V2[0] * x + V2[2] * y + V2[4], V2[1] * x + V2[3] * y + V2[5]]; return [q[0], h - q[1]]; }, boxOf = ps => { const q = ps.map(p => place(p[0], p[1])); return {x0: Math.min(...q.map(p => p[0])), x1: Math.max(...q.map(p => p[0])), y0: Math.min(...q.map(p => p[1])), y1: Math.max(...q.map(p => p[1]))}; };
+    const {marks, more} = pageNotes(notes, boxOf);
+    more.filter(t => t.tick).forEach(t => { const q = its.concat(more).filter(it => !it.tick && Math.abs(it.y + it.fs * 0.35 - t.y - t.fs * 0.35) < Math.max(it.fs, t.fs) * 0.6).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0]; if (q) { t.y = q.y; t.fs = q.fs; } delete t.tick; }); its.push(...more);
+    const T = {rows: pdtRows, runs: pdtSegRuns, text: pdtSegText, add: pdtAddRuns, wide: pdtWide}; let G = ol ? plus.draw(ol, OPS, V2, w, h, n => { let f = fonts[n]; if (f === undefined) { try { f = page.commonObjs.has(n) ? page.commonObjs.get(n) : null; } catch (e) { f = null; } } return (f && f.fontMatrix && f.fontMatrix[0]) || 0.001; }) : {lines: [], fills: [], shapes: [], pics: [], inks: []};
+    const see = async k => { const v2 = page.getViewport({scale: k, rotation: (page.rotate + 360 - turn) % 360}), cv = document.createElement("canvas"); cv.width = Math.round(v2.width); cv.height = Math.round(v2.height); const cx = cv.getContext("2d", {willReadFrequently: true}); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+      return {cv, cx, draw: async () => { await page.render({canvasContext: cx, viewport: v2}).promise; if (Math.abs(tilt) < 0.0015) return; const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; c.getContext("2d").drawImage(cv, 0, 0); cx.save(); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height); cx.translate(c.width / 2, c.height / 2); cx.rotate(-tilt); cx.drawImage(c, -c.width / 2, -c.height / 2); cx.restore(); c.width = c.height = 0; }}; };
+    const blobOf = async (c, big) => { const to = (t, q) => new Promise(res => c.toBlob(res, t, q)); let b = await to("image/png"); if (b && b.size > big) b = await to("image/jpeg", 0.9) || b; return b ? {data: new Uint8Array(await b.arrayBuffer()), type: b.type} : null; };
+    if (o.same) {
+      // the page without its words: PDF.js draws them with these two, which do nothing here
+      const {cv, cx, draw} = await see(Math.min(2.2, Math.sqrt(12e6 / (w * h)))); if (!scan) cx.fillText = cx.strokeText = () => {}; await draw();
+      plus.spaced(its, G.inks); plus.paint(its, G.inks, T); plus.marks(its, marks.filter(m => m.href), T); its = scan ? [] : its.filter(it => !it.t3 && !it.hide); delete cx.fillText; delete cx.strokeText;
+      const sm = document.createElement("canvas"); sm.width = 240; sm.height = Math.round(240 * h / w); const sx = sm.getContext("2d"); sx.drawImage(cv, 0, 0, sm.width, sm.height); const d = sx.getImageData(0, 0, sm.width, sm.height).data; let bare = true; for (let i = 0; i < d.length && bare; i += 4) if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) bare = false;
+      const back = bare ? null : await blobOf(cv, 900000); cv.width = cv.height = sm.width = sm.height = 0; return Object.assign(its, {W: w, H: h, back, scan: !!scan || (!its.length && !!back)});
     }
-    its.W = w; its.H = h; its.pics = [];
-    if (boxes.length) {
-      const k = Math.min(2.5, Math.sqrt(12e6 / (w * h))), v2 = page.getViewport({scale: k}), cv = document.createElement("canvas"); cv.width = Math.round(v2.width); cv.height = Math.round(v2.height);
-      const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); await page.render({canvasContext: cx, viewport: v2}).promise;
-      for (const b of boxes) {
-        const c = document.createElement("canvas"); c.width = Math.max(1, Math.round((b.x1 - b.x0) * k)); c.height = Math.max(1, Math.round((b.y1 - b.y0) * k)); c.getContext("2d").drawImage(cv, Math.round(b.x0 * k), Math.round(b.y0 * k), c.width, c.height, 0, 0, c.width, c.height);
-        const blobOf = t => new Promise(res => c.toBlob(res, t, 0.9)); let blob = await blobOf("image/png"); if (blob && blob.size > 700000) blob = await blobOf("image/jpeg"); c.width = c.height = 0;
-        if (blob) its.pics.push({x: b.x0, y: h - b.y1, w: b.x1 - b.x0, h: b.y1 - b.y0, data: new Uint8Array(await blob.arrayBuffer()), type: blob.type});
+    let shot = null; if (scan) { const s1 = await see(2); await s1.draw(); G = plus.scan(s1.cx.getImageData(0, 0, s1.cv.width, s1.cv.height).data, s1.cv.width, s1.cv.height, 2, its, h); s1.cv.width = s1.cv.height = 0; }
+    const {put, bands} = plus.page(G, its, w, h, T, marks);
+    const pics = put.filter(p => p.pic);
+    if (pics.length) {
+      const k = Math.min(2.5, Math.sqrt(12e6 / (w * h))); shot = await see(k); await shot.draw();
+      for (const b of pics) {
+        const x0 = Math.max(0, b.x0 - 1), x1 = Math.min(w, b.x1 + 1), y0 = Math.max(0, b.y0 - 1), y1 = Math.min(h, b.y1 + 1), c = document.createElement("canvas"); c.width = Math.max(1, Math.round((x1 - x0) * k)); c.height = Math.max(1, Math.round((y1 - y0) * k)); c.getContext("2d").drawImage(shot.cv, Math.round(x0 * k), Math.round((h - y1) * k), c.width, c.height, 0, 0, c.width, c.height);
+        Object.assign(b, {w: x1 - x0, h: y1 - y0}, await blobOf(c, 700000)); c.width = c.height = 0;
       }
-      cv.width = cv.height = 0;
+      shot.cv.width = shot.cv.height = 0;
     }
-    return its;
+    return Object.assign(its, {W: w, H: h, put: put.filter(p => !p.pic || p.data), bands, read: scan, scan: !!scan});
+  }
+  // what's been added to a page with a PDF reader: links, highlights and lines on its words (marks), and typed answers and notes (more: pieces of text)
+  function pageNotes(notes, boxOf){
+    const marks = [], more = [], hex = c => c && c.length >= 3 ? [c[0], c[1], c[2]].map(v => Math.round(v).toString(16).padStart(2, "0")).join("") : "";
+    const quads = a => { const q = a.quadPoints, out = []; if (q && q.length && typeof q[0] === "number") for (let i = 0; i + 7 < q.length; i += 8) out.push(boxOf([[q[i], q[i + 1]], [q[i + 2], q[i + 3]], [q[i + 4], q[i + 5]], [q[i + 6], q[i + 7]]])); return out.length ? out : [boxOf([[a.rect[0], a.rect[1]], [a.rect[2], a.rect[3]], [a.rect[0], a.rect[3]], [a.rect[2], a.rect[1]]])]; };
+    const words = (t, b, fs, multi) => { const lines = []; String(t).split(/\r\n?|\n/).forEach(l => { const room = Math.max(4, (b.x1 - b.x0 - 4) / (fs * 0.5)); if (!multi) { lines.push(l); return; } let cur = ""; l.split(/\s+/).forEach(w => { if (cur && pdtWide(cur + " " + w) * 0.95 > room) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }); lines.push(cur); }); lines.forEach((l, k) => { if (l.trim()) more.push({str: l, x: b.x0 + 2, y: multi || lines.length > 1 ? b.y1 - fs * (1.05 + k * 1.16) : (b.y0 + b.y1) / 2 - fs * 0.35, w: Math.min(b.x1 - b.x0 - 4, pdtWide(l) * fs * 0.5), fs, f: "h", fn: "", b: false, i: false}); }); };
+    notes.forEach(a => {
+      if (!a || !a.rect || (a.annotationFlags & 34) || a.hidden || a.noView) return; const size = (a.defaultAppearanceData || {}).fontSize || 0;
+      if (a.subtype === "Link") { const u = a.url || a.unsafeUrl; if (u && /^(https?:|mailto:|tel:)/i.test(u)) quads(a).forEach(b => marks.push(Object.assign(b, {href: u}))); }
+      else if (a.subtype === "Highlight") quads(a).forEach(b => marks.push(Object.assign(b, {hl: hex(a.color) || "ffff00"}))); else if (a.subtype === "Underline" || a.subtype === "Squiggly") quads(a).forEach(b => marks.push(Object.assign(b, {u: true}))); else if (a.subtype === "StrikeOut") quads(a).forEach(b => marks.push(Object.assign(b, {st: true})));
+      else if (a.subtype === "FreeText") { const t = (a.contentsObj && a.contentsObj.str) || a.contents || "", b = quads(a)[0]; if (t.trim()) words(t, b, size || 11, true); }
+      else if (a.subtype === "Widget") {
+        const b = quads(a)[0], v = a.fieldValue, h = b.y1 - b.y0;
+        if (a.checkBox || a.radioButton) { const on = v != null && v !== "Off" && v === (a.checkBox ? a.exportValue : a.buttonValue); more.push({str: on ? "\u2612" : "\u2610", x: b.x0, y: b.y0 + h * 0.15, w: Math.min(h, b.x1 - b.x0), fs: Math.max(7, Math.min(14, h)), f: "h", fn: "", b: false, i: false, tick: true}); return; }
+        if (!/^(Tx|Ch)$/.test(a.fieldType || "") || v == null || a.password) return; const vs = [].concat(v).map(x => { const q = (a.options || []).find(q => q.exportValue === x); return q ? q.displayValue : x; }).filter(x => typeof x === "string" && x.trim()); if (vs.length) words(vs.join(", "), b, size || Math.max(6, Math.min(12, h * 0.65)), !!a.multiLine);
+      }
+    });
+    return {marks, more};
+  }
+  // a scan's lines as pieces of text: cut where there's a wide gap (columns, a table's cells), in sizes that are the same for the same text
+  function scanPieces(lines, vp){
+    const sizes = lines.flatMap(l => Array.from({length: l.t.length}, () => l.fs)), mid = pdtMode(sizes, 0.5) || 11;
+    return lines.flatMap(l => {
+      const fs = Math.abs(l.fs - mid) < mid * 0.2 ? mid : Math.round(l.fs * 2) / 2, a = l.r * Math.PI / 180, out = []; let cur = null; const ws = l.ws && l.ws.length ? l.ws : [[l.t, 0, l.w]];
+      ws.forEach(([t, x0, x1]) => { if (cur && x0 - cur.e < fs * 1.5) { cur.t += " " + t; cur.e = x1; } else { cur = {t, s: x0, e: x1}; out.push(cur); } });
+      return out.map(c => { const p = vp.convertToViewportPoint(l.o[0] + Math.cos(a) * c.s, l.o[1] + Math.sin(a) * c.s), q = vp.convertToViewportPoint(l.o[0] + Math.cos(a) * c.e, l.o[1] + Math.sin(a) * c.e), d = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI + 360) % 360; return {str: c.t, x: p[0], y: p[1], ang: d, w: c.e - c.s, fs, f: "t", fn: "", b: false, i: false, tilt: (d + 45) % 90 - 45}; });
+    });
+  }
+  // a page scanned a little crooked: its lines are made level
+  function scanLevel(its, W, H){
+    const t = its.filter(it => it.w > 60).map(it => it.tilt).sort((a, b) => a - b), a = (t[t.length >> 1] || 0) * Math.PI / 180; its.forEach(it => { delete it.tilt; if (Math.abs(a) < 0.0015) return; const x = it.x - W / 2, y = it.y - H / 2; it.x = W / 2 + x * Math.cos(a) - y * Math.sin(a); it.y = H / 2 + x * Math.sin(a) + y * Math.cos(a); });
+    // (and their left edges, which a scan makes a little uneven)
+    its.forEach(it => { const same = its.filter(q => Math.abs(q.x - it.x) < 2.5); if (same.length > 2) it.to = same.map(q => q.x).sort((p, q) => p - q)[same.length >> 1]; }); its.forEach(it => { if (it.to != null) { it.x = it.to; delete it.to; } });
+    return a;
   }
   // Laying out styled words on pages (for Word and PowerPoint): fonts, wrapping, tabs, and letters the built-in fonts don't have
   // (small raised or lowered numbers, Greek, Cyrillic and math from the app's own fonts, any other script as a picture of the words)
@@ -128906,6 +129151,7 @@ function reviewMemoryStore(){
         if (kinds.some(k => !k)) { convSay(old ? `${esc(old.name)} is an older Office file. Open it in Word or PowerPoint, save it as .docx or .pptx, and try that.` : "Use a PDF, a Word (.docx) or PowerPoint (.pptx) file, or pictures.", true); return; }
         if (files.length > 1 && kinds.some(k => k !== "img")) { convSay("Pick one document at a time (or several pictures).", true); return; }
         convSet({kind: kinds[0], files, bytes: async i => new Uint8Array(await files[i].arrayBuffer())});
+      } else if (t.name === "pdtHow") { const q = $("#pdtHowNote"); if (q) q.textContent = HOW_NOTE[t.value];
       } else if (t.name === "pdtTo") {
         const pic = t.value !== "docx"; document.querySelectorAll("#pdtConv [data-pdt-for]").forEach(x => { x.hidden = (x.dataset.pdtFor === "pic") !== pic; });
       } else if (t.dataset.pdt === "pick") {
