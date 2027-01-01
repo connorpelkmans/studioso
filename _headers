@@ -122,6 +122,8 @@
 # Kept short on purpose: an address with no file behind it answers with the app page, so a long life could keep a wrong answer.
 /vendor/fonts/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/vendor/pdffonts/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /sounds/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /stills/*

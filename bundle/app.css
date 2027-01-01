@@ -4352,7 +4352,7 @@ button.grp-item-main{cursor:pointer;min-height:44px}
 .grp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .grp-chip{display:grid;gap:1px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);min-width:0;max-width:100%}
 .grp-chip small{font:700 .66rem var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.grp-chip > :is(small,b,em){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}   /* one line each, however long a title is */
+.grp-chip > small,.grp-chip > b,.grp-chip > em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}   /* one line each, however long a title is */
 .grp-chip em > i{font-style:normal}
 .grp-chip em{font-style:normal;font-size:.82rem;color:var(--muted)}
 .grp-chip.soon{border-color:color-mix(in srgb,var(--late) 50%,var(--line))}
@@ -6995,7 +6995,7 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 .scr-rw:not(.scr-wh) .scr-acts .scr-go{min-width:0;flex:1.4}
 .btn.scr-ward{flex:1;min-height:48px;font-size:1.05rem;font-weight:700}
 /* the credits pills: the number and the word stand on one line, centred beside the coin (tests/credit-pill-level.e2e.js) */
-:is(.scr-live,.scr-pill) > :is(b,span):not(_){position:relative;top:0;line-height:20px}
+:is(.scr-live,.scr-pill) > b:not(_),:is(.scr-live,.scr-pill) > span:not(_){position:relative;top:0;line-height:20px}
 .scr-live > .scr-live-n:not(_){top:.08em}   /* (smaller than the rest: lowered to the same line) */
 /* Exam readiness on a reward screen: before → after, the new part of the bar filling in green with one soft shine */
 .scr-ready{display:grid;gap:10px;text-align:start;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,#1F9D6B 8%,var(--surface));border:1px solid color-mix(in srgb,#1F9D6B 30%,var(--line))}
@@ -16450,7 +16450,7 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .rv-quiz .rv-opt i{width:7px;height:7px}
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
   /* a map: a small one drawn whole (99-concept-map.js peekMini), not the card's picture cropped */
-  .cm-mapcard[data-rv] .cm-peekb > :is(.cm-peek,.cm-pkname){display:none}
+  .cm-mapcard[data-rv] .cm-peekb > .cm-peek,.cm-mapcard[data-rv] .cm-peekb > .cm-pkname{display:none}
   .cm-mapcard[data-rv] .cm-mini{display:block;position:absolute;left:50%;top:50%;width:76px;height:80px;translate:-50% -50%}
   .cm-mini line{stroke:color-mix(in srgb,var(--c) 55%,var(--ink));stroke-opacity:.45;stroke-width:1.4}
   .cm-mini rect{fill:var(--surface);stroke:color-mix(in srgb,var(--c) 60%,var(--ink));stroke-width:1.3}
@@ -16577,6 +16577,6 @@ html .wsr-badge:not(.k-pro){letter-spacing:.01em!important;text-transform:none!i
 /* A count inside a button sits level with the button's middle. A button's words are set 1px low on purpose (its top padding is 2px more than
    its bottom), so the count, a circle, is lifted that 1px back; the rest were on the words' line, up to 3px low */
 .btn:has(> :is(.n-badge,.prv-dot,.pdr-badge:not([hidden]))){display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn > :is(.n-badge,.prv-dot,.pdr-badge,.sch-ntc-n,.frd-badge){position:relative;top:-1px;flex:none;margin-left:0}
+.btn > .n-badge,.btn > .prv-dot,.btn > .pdr-badge,.btn > .sch-ntc-n,.btn > .frd-badge{position:relative;top:-1px;flex:none;margin-left:0}
 .pg-tabs button > .nm-pip{position:relative;top:-.8px}
 .fs-inbox-opt .fs-n{vertical-align:1px}

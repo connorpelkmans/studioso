@@ -97,7 +97,7 @@
   .rv-quiz .rv-opt i{width:7px;height:7px}
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
   /* a map: a small one drawn whole (99-concept-map.js peekMini), not the card's picture cropped */
-  .cm-mapcard[data-rv] .cm-peekb > :is(.cm-peek,.cm-pkname){display:none}
+  .cm-mapcard[data-rv] .cm-peekb > .cm-peek,.cm-mapcard[data-rv] .cm-peekb > .cm-pkname{display:none}
   .cm-mapcard[data-rv] .cm-mini{display:block;position:absolute;left:50%;top:50%;width:76px;height:80px;translate:-50% -50%}
   .cm-mini line{stroke:color-mix(in srgb,var(--c) 55%,var(--ink));stroke-opacity:.45;stroke-width:1.4}
   .cm-mini rect{fill:var(--surface);stroke:color-mix(in srgb,var(--c) 60%,var(--ink));stroke-width:1.3}

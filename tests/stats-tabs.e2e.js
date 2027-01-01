@@ -33,19 +33,22 @@ const more = days => ({days, previous: {days, signups: Math.round(days * 6), act
   then: {recent: {week: 540, month: 420, quarter: 380, older: 350, never: 40}, connect: {two_devices: 500, school_sync: 600}, lms: {canvas: 380}}});
 const HOLIDAY = {accounts: 1800, themes: [{key: "halloween-2027", seen: 50, wore: 10, ended: 9, pro: 2, paying: 1}, {key: "newyear-2027", seen: 400, wore: 130, ended: 100, pro: 12, paying: 3, guests_seen: 90, guests_wore: 21, guests_pro: 1}, {key: "newyear-2028", seen: 4, wore: 2}],
   gifts: [{key: "2026", opened: 210, seen: 0}, {key: "ny2027", opened: 300, seen: 420, guests_opened: 33, guests_seen: 40}]};
+const STYLE = {accounts: 1800, active: 900, off: 200, themes: [{skin: "classic", n: 900, active: 300, paying: 4, chose: 100}, {skin: "ocean", n: 500, active: 400, paying: 30, chose: 500}, {skin: "photo", n: 300, active: 150, paying: 20, chose: 300}, {skin: "lavender", n: 100, active: 50, paying: 0, chose: 100}],
+  companions: [{skin: "classic", own: -1, plain: -1, n: 700, active: 200, paying: 4}, {skin: "lavender", own: -1, plain: 1, n: 100, active: 50, paying: 0}, {skin: "ocean", own: -1, plain: 1, n: 300, active: 260, paying: 10}, {skin: "ocean", own: 1, plain: -1, n: 200, active: 140, paying: 20}, {skin: "photo", own: 2, plain: -1, n: 250, active: 100, paying: 15}, {skin: "photo", own: -1, plain: 0, n: 50, active: 50, paying: 5}],
+  picked: [{theme: "ocean", slot: 1, n: 260}, {theme: "plain", slot: 1, n: 180}, {theme: "sakura", slot: 2, n: 12}, {theme: "ph-x", slot: 1, n: 3}]};
 const EMPTY = {today: {}, days: [{day: day(1), signups: 0, active_accounts: 0}], cohorts: [], totals: {accounts: 1}, versions: {}};
 const EMPTY_MORE = {days: 30, previous: {days: 0, signups: 0}, journey: {signups: 0}, signin: [], after: {ended: 0}, plan: {paying: 0}, now_day: day(1), then_day: day(1), now: {recent: {never: 0}}, then: {}};
 const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
   auth: {getSession: async () => ({data: {session: {user: {email: "owner@example.com"}}}})},
   rpc: async (fn, a) => { window.__CALLS.push([fn, a && a.p_days]); return fn === "studyboard_launch_stats" ? {data: window.__LAUNCH[a.p_days] || window.__LAUNCH.any, error: null}
-    : fn === "studyboard_more_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__MORE[a.p_days] || window.__MORE.any, error: null}) : fn === "studyboard_holiday_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__HOL, error: null}) : {data: {}, error: null}; }
+    : fn === "studyboard_more_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__MORE[a.p_days] || window.__MORE.any, error: null}) : fn === "studyboard_style_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__STY, error: null}) : fn === "studyboard_holiday_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__HOL, error: null}) : {data: {}, error: null}; }
 })};`;
 (async () => {
   fs.mkdirSync(SHOTS, {recursive: true});
   const browser = await chromium.launch({executablePath});
   const open = async (w, h, L, M, {hash = "", dark = false} = {}) => {
     const ctx = await browser.newContext({viewport: {width: w, height: h}, colorScheme: dark ? "dark" : "light"});
-    await ctx.addInitScript({content: `window.__LAUNCH = ${JSON.stringify(L)}; window.__MORE = ${JSON.stringify(M)}; window.__HOL = ${JSON.stringify(L === EMPTY || (L && L.any === EMPTY) ? {} : HOLIDAY)};`});
+    await ctx.addInitScript({content: `window.__LAUNCH = ${JSON.stringify(L)}; window.__MORE = ${JSON.stringify(M)}; window.__STY = ${JSON.stringify(L === EMPTY || (L && L.any === EMPTY) ? {} : STYLE)}; window.__HOL = ${JSON.stringify(L === EMPTY || (L && L.any === EMPTY) ? {} : HOLIDAY)};`});
     await ctx.route(`${SITE}/**`, route => {
       const p = decodeURIComponent(new URL(route.request().url()).pathname);
       if (/\/vendor\/supabase-js/.test(p)) return route.fulfill({status: 200, contentType: "text/javascript", body: STUB});
@@ -96,6 +99,9 @@ const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
     const hol = await page.evaluate(() => ["st-hol-themes", "st-hol-gifts"].map(id => [...document.querySelectorAll("#" + id + " tbody tr")].map(r => [...r.children].map(c => c.textContent.trim()).join("|"))));
     ok(hol[0].map(r => r.split("|")[0]).join() === "New Year's Eve 2028,Halloween 2027,New Year's Eve 2027" && /\|400 \+90\|130 \+21\|33%\|100\|12 \+1\|3$/.test(hol[0][2]), "holiday themes, newest first: saw, wore, share, ended, Get Pro, paying " + hol[0][2]);
     ok(hol[1].length === 2 && /^New Year's Hat \(2027\)\|300 \+33\|420 \+40$/.test(hol[1][0]) && /^Santa Hat.*\|210\|0$/.test(hol[1][1]), "holiday gifts: opened, and saw it " + hol[1].join(" / "));
+    const sty = await page.evaluate(() => ["st-themes", "st-comps"].map(id => [...document.querySelectorAll("#" + id + " tbody tr")].map(r => [...r.children].map(c => c.textContent.trim()).join("|"))));
+    ok(sty[0].join(" / ") === "Classic|900|50%|300|4 / Ocean Waves|500|28%|400|30 / Your Photo|300|17%|150|20 / Lavender|100|6%|50|0", "themes in use, most used first: " + sty[0].join(" / "));
+    ok(sty[1][0] === "Mochi|Plain themes|750|47%|250|9|0" && sty[1].includes("Ripple|Ocean Waves|300|19%|260|10|0") && sty[1].includes("Tako|Ocean Waves|200|13%|140|20|260") && sty[1].includes("Rubi|Plain themes|100|6%|50|0|180") && sty[1].includes("Tama|Sakura|0|0%|0|0|12") && sty[1].some(r => /^Other\|–\|250/.test(r)), "companions in use, by name: " + sty[1].join(" / "));
     if (process.env.HOLSHOT) { const e = await page.$("#st-hol-themes"); await e.scrollIntoViewIfNeeded(); await page.screenshot({path: process.env.HOLSHOT}); }
     await page.click("#st-t-new"); await page.hover("#st-charts-new .st-chart:first-child .st-bar:nth-of-type(10) .st-hit", {force: true, timeout: 5000});
     ok(/Week of/.test(await page.textContent("#st-charts-new .st-tip:not([hidden])")), "a year shows 52 weeks, and the pointer names the week");

@@ -171,14 +171,16 @@ function restricted(ttf){
       await page.mouse.click(lab.l, lab.b + 60); await page.waitForTimeout(250);
       await page.keyboard.type("Подпись родителя / Firma del padre");
       await page.waitForTimeout(150);
-      ok(/Cyrillic text isn't in this PDF's fonts.*Noto Sans/.test(await page.locator("#pdeMsg").textContent()), "letters the standard fonts can't draw are flagged as you type, by name: " + await page.locator("#pdeMsg").textContent());
+      ok(!/isn't in this PDF's fonts/.test(await page.locator("#pdeMsg").textContent()), "Russian can be typed without adding a font");
+      await page.keyboard.type(" / توقيع"); await page.waitForTimeout(150);
+      ok(/Arabic text isn't in this PDF's fonts.*Noto Sans/.test(await page.locator("#pdeMsg").textContent()), "letters no font here can draw are flagged as you type, by name: " + await page.locator("#pdeMsg").textContent());
       const fid = await page.evaluate(b => window.__sbProStudy.pdeFonts.add(new Uint8Array(b)), [...fs.readFileSync(dejavu)]);
       ok(/^[a-f0-9]{16}$/.test(fid || ""), "an ordinary font is added (kept on this device)");
       await page.evaluate(fid => { const s = document.getElementById("pdeFam"); s.value = "ff:" + fid; s.dispatchEvent(new Event("change", {bubbles: true})); }, fid);
       await page.waitForTimeout(400);
       await page.keyboard.press("Control+Enter"); await page.waitForTimeout(300);
       const fe = (await edits()).find(e => e.k === "n" && e.ff === fid);
-      ok(fe && /Подпись/.test(fe.t), "with that font, Russian (or any script the font has) can be typed and kept");
+      ok(fe && /Подпись.*توقيع/.test(fe.t), "with that font, Arabic (or any script the font has) can be typed and kept");
       ok(await page.evaluate(() => window.__sbProStudy.pde().sel) === fe.id, "the text box stays picked");
       await page.evaluate(() => { const s = document.getElementById("pdeFam"); s.value = "+"; s.dispatchEvent(new Event("change", {bubbles: true})); });
       await page.waitForSelector(".pde-panel.fonts"); await page.waitForTimeout(300);

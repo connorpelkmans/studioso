@@ -33,7 +33,7 @@ language sql stable security definer set search_path = '' as $$
   with e as (
     select x.*, (x.plan = 'lifetime' or (x.plan = 'pro' and (x.pro_until is null or x.pro_until > now()))) paid,
       (x.grant_lifetime or x.grant_until > now() or x.promo_lifetime or x.promo_until > now()) gift
-    from public.studyboard_entitlements x)
+    from public.studyboard_entitlements x where x.user_id <> all ((select public.studyboard_stats_hidden())::uuid[]))
   select jsonb_build_object(
     'paying',    count(*) filter (where paid),
     'monthly',   count(*) filter (where paid and plan = 'pro' and term = 'monthly'),
@@ -58,7 +58,7 @@ revoke all on function public.studyboard_more_plan() from public, anon, authenti
 -- The rest of the "right now" totals. These read every account's saves, so they're counted once a night, not on every visit.
 create or replace function public.studyboard_more_counts() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare rec jsonb; con jsonb := '{}'::jsonb; lms jsonb; any_lms bigint; k bigint;
+declare rec jsonb; con jsonb := '{}'::jsonb; lms jsonb; any_lms bigint; k bigint; hide uuid[] := public.studyboard_stats_hidden();
 begin
   select jsonb_build_object(
       'week',    count(*) filter (where l.at > now() - interval '7 days'),
@@ -66,30 +66,30 @@ begin
       'quarter', count(*) filter (where l.at <= now() - interval '30 days' and l.at > now() - interval '90 days'),
       'older',   count(*) filter (where l.at <= now() - interval '90 days'),
       'never',   count(*) filter (where l.at is null)) into rec
-    from auth.users u left join (select i.user_id, max(i.updated_at) at from public.items i group by 1) l on l.user_id = u.id;
+    from auth.users u left join (select i.user_id, max(i.updated_at) at from public.items i group by 1) l on l.user_id = u.id where u.id <> all (hide);
 
   -- a course or task that came from a school system carries that system's short name (only whether it's there is read)
   with s as (
     select distinct i.user_id, x.name from public.items i
       cross join (values ('cv', 'canvas'), ('bs', 'brightspace'), ('bb', 'blackboard'), ('md', 'moodle'), ('sg', 'schoology'), ('gc', 'classroom')) x(f, name)
-    where i.kind in ('course', 'task') and jsonb_typeof(i.data -> x.f) = 'object')
+    where i.kind in ('course', 'task') and jsonb_typeof(i.data -> x.f) = 'object' and i.user_id <> all (hide))
   select coalesce((select jsonb_object_agg(name, n) from (select name, count(*) n from s group by 1) y), '{}'::jsonb), (select count(distinct user_id) from s) into lms, any_lms;
   con := con || jsonb_build_object('school_sync', any_lms);
 
   if to_regclass('public.studyboard_devices') is not null then
-    execute 'select count(*) from (select 1 from public.studyboard_devices group by user_id having count(*) > 1) x' into k; con := con || jsonb_build_object('two_devices', k);
+    execute 'select count(*) from (select 1 from public.studyboard_devices where user_id <> all ($1) group by user_id having count(*) > 1) x' into k using hide; con := con || jsonb_build_object('two_devices', k);
   end if;
   if to_regclass('public.calsync_accounts') is not null then
-    execute 'select count(distinct user_id) from public.calsync_accounts' into k; con := con || jsonb_build_object('calendar_sync', k);
+    execute 'select count(distinct user_id) from public.calsync_accounts where user_id <> all ($1)' into k using hide; con := con || jsonb_build_object('calendar_sync', k);
   end if;
   if to_regclass('public.capture_tokens') is not null then
-    execute 'select count(distinct user_id) from public.capture_tokens where use_count > 0' into k; con := con || jsonb_build_object('quick_capture', k);
+    execute 'select count(distinct user_id) from public.capture_tokens where use_count > 0 and user_id <> all ($1)' into k using hide; con := con || jsonb_build_object('quick_capture', k);
   end if;
   if to_regclass('public.friendships') is not null then
-    execute 'select count(distinct p) from public.friendships f, unnest(array[f.a, f.b]) p where f.accepted_at is not null' into k; con := con || jsonb_build_object('friend', k);
+    execute 'select count(distinct p) from public.friendships f, unnest(array[f.a, f.b]) p where f.accepted_at is not null and p <> all ($1)' into k using hide; con := con || jsonb_build_object('friend', k);
   end if;
   if to_regclass('public.shared_items') is not null then
-    execute 'select count(distinct owner_id) from public.shared_items' into k; con := con || jsonb_build_object('shared', k);
+    execute 'select count(distinct owner_id) from public.shared_items where owner_id <> all ($1)' into k using hide; con := con || jsonb_build_object('shared', k);
   end if;
   return jsonb_build_object('recent', rec, 'connect', con, 'lms', lms);
 end $$;
@@ -113,6 +113,7 @@ create or replace function public.studyboard_more_stats(p_days int default 30) r
 language plpgsql volatile security definer set search_path = '' as $$
 declare c text := nullif(current_setting('request.jwt.claims', true), ''); em text; nd int := least(greatest(coalesce(p_days, 30), 7), 400);
         t0 timestamptz; signin jsonb := '[]'::jsonb; d1 date; d2 date;
+        hide uuid[] := public.studyboard_stats_hidden();
 begin
   if c is not null and coalesce((c::jsonb) ->> 'role', '') in ('anon', 'authenticated') then
     select lower(u.email) into em from auth.users u where u.id = auth.uid() and u.email_confirmed_at is not null;
@@ -128,7 +129,7 @@ begin
   if to_regclass('auth.identities') is not null then
     execute 'select coalesce(jsonb_agg(jsonb_build_object(''provider'', p, ''n'', a, ''new'', w)), ''[]''::jsonb) from (
                select i.provider p, count(distinct i.user_id) a, count(distinct i.user_id) filter (where u.created_at >= $1) w
-               from auth.identities i join auth.users u on u.id = i.user_id group by 1) x' into signin using t0;
+               from auth.identities i join auth.users u on u.id = i.user_id where u.id <> all ($2) group by 1) x' into signin using t0, hide;
   end if;
   return jsonb_build_object(
     'days', nd,
@@ -144,7 +145,7 @@ begin
                         public.studyboard_set_up(u.id, u.created_at) su,
                         (select max(i.updated_at) from public.items i where i.user_id = u.id) last,
                         exists (select 1 from public.studyboard_entitlements e where e.user_id = u.id and (e.plan = 'lifetime' or (e.plan = 'pro' and (e.pro_until is null or e.pro_until > now())))) paid
-                      from auth.users u where u.created_at >= t0) a),
+                      from auth.users u where u.created_at >= t0 and u.id <> all (hide)) a),
     'signin', signin,
     -- each account whose free weeks ended in the period is in exactly one of these
     'after', (select jsonb_build_object('ended', count(*), 'paying', count(*) filter (where a.paid), 'gifted', count(*) filter (where not a.paid and a.gift),
@@ -152,7 +153,7 @@ begin
               from (select (e.plan = 'lifetime' or (e.plan = 'pro' and (e.pro_until is null or e.pro_until > now()))) paid,
                       coalesce(e.grant_lifetime or e.grant_until > now() or e.promo_lifetime or e.promo_until > now(), false) gift,
                       exists (select 1 from public.items i where i.user_id = e.user_id and i.updated_at > now() - interval '14 days') act
-                    from public.studyboard_entitlements e where e.trial_until >= t0 and e.trial_until <= now()) a),
+                    from public.studyboard_entitlements e where e.user_id <> all (hide) and e.trial_until >= t0 and e.trial_until <= now()) a),
     'plan', public.studyboard_more_plan(),
     -- last night's totals, and the first ones kept in the period (to show the change)
     'now_day', d1, 'then_day', d2,

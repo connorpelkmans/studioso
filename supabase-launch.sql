@@ -28,6 +28,20 @@ create table if not exists public.studyboard_daily_checkins (
 alter table public.studyboard_daily_checkins enable row level security;
 revoke all on public.studyboard_daily_checkins from public, anon, authenticated;
 
+-- Accounts left out of every figure on the stats page (the owner's own and test accounts). Only the database can read it: no
+-- policies. The accounts keep working as usual, and someone on it can still be on stats_viewers. To add one, in the SQL editor:
+--   insert into public.studyboard_stats_hide (user_id) select id from auth.users where lower(email) = 'you@example.com' on conflict do nothing;
+-- It counts from then on: totals already saved for earlier days stay as they were (LAUNCH-STATS.md).
+create table if not exists public.studyboard_stats_hide (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  added_at timestamptz not null default now()
+);
+alter table public.studyboard_stats_hide enable row level security;
+revoke all on public.studyboard_stats_hide from public, anon, authenticated;
+create or replace function public.studyboard_stats_hidden() returns uuid[]
+language sql stable security definer set search_path = '' as $$ select coalesce(array_agg(h.user_id), '{}'::uuid[]) from public.studyboard_stats_hide h $$;
+revoke all on function public.studyboard_stats_hidden() from public, anon, authenticated;
+
 -- An account was active on this day. Deleted by the nightly job once the day is counted (studyboard_stats_snapshot).
 create table if not exists public.studyboard_active_days (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -153,7 +167,8 @@ declare me uuid := auth.uid(); pf text := lower(coalesce(p_platform, ''));
         pol jsonb; out jsonb; f public.studyboard_referrals;
 begin
   if pf not in ('web', 'app', 'desktop', 'ios', 'android') then pf := 'other'; end if;
-  if p_count then
+  -- (an account left out of the stats still gets its answer below, but isn't counted)
+  if p_count and (me is null or me <> all (public.studyboard_stats_hidden())) then
     insert into public.studyboard_daily_checkins as c (day, platform, account, n) values (current_date, pf, me is not null, 1)
       on conflict (day, platform, account) do update set n = c.n + 1;
     -- the version that checked in (section 4), for how fast an update reaches everyone
@@ -372,14 +387,16 @@ revoke all on public.studyboard_usage_daily from public, anon, authenticated;
 create or replace function public.studyboard_stats_for(d date) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with lo as (select d::timestamptz t0, (d + 1)::timestamptz t1),
+  -- everyone but the accounts left out of the stats
+  acc as (select u.id, u.created_at from auth.users u where u.id <> all ((select public.studyboard_stats_hidden())::uuid[])),
   act as (
-    select a.user_id from public.studyboard_active_days a where a.day = d
+    select a.user_id from public.studyboard_active_days a where a.day = d and a.user_id <> all ((select public.studyboard_stats_hidden())::uuid[])
     union
-    select distinct i.user_id from public.items i, lo where i.updated_at >= lo.t0 and i.updated_at < lo.t1
+    select distinct i.user_id from public.items i, lo where i.updated_at >= lo.t0 and i.updated_at < lo.t1 and i.user_id <> all ((select public.studyboard_stats_hidden())::uuid[])
   ),
   decks as (
     select i.user_id, i.id from public.items i, lo
-    where i.kind = 'deck' and i.updated_at >= lo.t0
+    where i.kind = 'deck' and i.updated_at >= lo.t0 and i.user_id <> all ((select public.studyboard_stats_hidden())::uuid[])
       -- a card's "last" is the day in the student's own time zone, and evening study in the Americas is already the next UTC day:
       -- a deck saved during d with a card studied on d or the day before (their date) counts for d
       and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(i.data -> 'cards') = 'array' then i.data -> 'cards' else '[]'::jsonb end) c where c ->> 'last' in ((d - 1)::text, d::text))
@@ -387,12 +404,12 @@ language sql stable security definer set search_path = '' as $$
   quiz as (
     select count(*) n from public.items i, lo,
       jsonb_array_elements(case when jsonb_typeof(i.data -> 'quizzes') = 'array' then i.data -> 'quizzes' else '[]'::jsonb end) q
-    where i.kind = 'deck' and i.updated_at >= lo.t0 and (q ->> 'at') ~ '^\d{10,14}$'
+    where i.kind = 'deck' and i.updated_at >= lo.t0 and i.user_id <> all ((select public.studyboard_stats_hidden())::uuid[]) and (q ->> 'at') ~ '^\d{10,14}$'
       and (q ->> 'at')::bigint >= extract(epoch from lo.t0) * 1000 and (q ->> 'at')::bigint < extract(epoch from lo.t1) * 1000
   )
   select jsonb_build_object(
     'day', d,
-    'signups', (select count(*) from auth.users u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1),
+    'signups', (select count(*) from acc u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1),
     'active_accounts', (select count(*) from act),
     'devices_no_account', coalesce((select sum(n) from public.studyboard_daily_checkins c where c.day = d and not c.account), 0),
     'devices_account', coalesce((select sum(n) from public.studyboard_daily_checkins c where c.day = d and c.account), 0),
@@ -401,18 +418,18 @@ language sql stable security definer set search_path = '' as $$
     'quizzes', (select n from quiz),
     -- joins and deck adds: counted as they happen (studyboard_count_event, below), so a group deleted or left the same day still counts;
     -- the rows still there are the floor for days before that count began
-    'group_joins', greatest((select count(*) from public.group_members m, lo where m.role = 'member' and m.joined_at >= lo.t0 and m.joined_at < lo.t1),
+    'group_joins', greatest((select count(*) from public.group_members m, lo where m.role = 'member' and m.joined_at >= lo.t0 and m.joined_at < lo.t1 and m.user_id <> all ((select public.studyboard_stats_hidden())::uuid[])),
                             coalesce((select u.n from public.studyboard_usage_daily u where u.day = d and u.kind = 'event' and u.key = 'group_join'), 0)),
-    'deck_adds', greatest((select count(*) from public.share_saves s, lo where s.created_at >= lo.t0 and s.created_at < lo.t1),
+    'deck_adds', greatest((select count(*) from public.share_saves s, lo where s.created_at >= lo.t0 and s.created_at < lo.t1 and s.user_id <> all ((select public.studyboard_stats_hidden())::uuid[])),
                           coalesce((select u.n from public.studyboard_usage_daily u where u.day = d and u.kind = 'event' and u.key = 'deck_add'), 0)),
-    'invite_joins', (select count(*) from public.studyboard_referrals f, lo where f.created_at >= lo.t0 and f.created_at < lo.t1),
+    'invite_joins', (select count(*) from public.studyboard_referrals f, lo where f.created_at >= lo.t0 and f.created_at < lo.t1 and f.referred <> all ((select public.studyboard_stats_hidden())::uuid[])),
     -- of that day's new accounts, how many have a course, a task or a deck (counted the night after, so: on their first day)
-    'new_with_course', (select count(*) from auth.users u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1 and exists (select 1 from public.items i where i.user_id = u.id and i.kind = 'course')),
-    'new_with_task', (select count(*) from auth.users u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1 and exists (select 1 from public.items i where i.user_id = u.id and i.kind = 'task')),
-    'new_with_deck', (select count(*) from auth.users u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1 and exists (select 1 from public.items i where i.user_id = u.id and i.kind = 'deck')),
+    'new_with_course', (select count(*) from acc u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1 and exists (select 1 from public.items i where i.user_id = u.id and i.kind = 'course')),
+    'new_with_task', (select count(*) from acc u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1 and exists (select 1 from public.items i where i.user_id = u.id and i.kind = 'task')),
+    'new_with_deck', (select count(*) from acc u, lo where u.created_at >= lo.t0 and u.created_at < lo.t1 and exists (select 1 from public.items i where i.user_id = u.id and i.kind = 'deck')),
     -- the plan mix when counted: paying (Pro, Plus or lifetime, bought), and on a free trial without paying
-    'paying', (select count(*) from public.studyboard_entitlements e where e.plan = 'lifetime' or (e.plan = 'pro' and (e.pro_until is null or e.pro_until > now()))),
-    'trials', (select count(*) from public.studyboard_entitlements e where e.trial_until > now() and not (e.plan = 'lifetime' or (e.plan = 'pro' and (e.pro_until is null or e.pro_until > now())))),
+    'paying', (select count(*) from public.studyboard_entitlements e where e.user_id <> all ((select public.studyboard_stats_hidden())::uuid[]) and (e.plan = 'lifetime' or (e.plan = 'pro' and (e.pro_until is null or e.pro_until > now())))),
+    'trials', (select count(*) from public.studyboard_entitlements e where e.user_id <> all ((select public.studyboard_stats_hidden())::uuid[]) and e.trial_until > now() and not (e.plan = 'lifetime' or (e.plan = 'pro' and (e.pro_until is null or e.pro_until > now())))),
     'cohorts', coalesce((select jsonb_object_agg(cohort, n) from (
         select u.created_at::date cohort, count(*) n from act join auth.users u on u.id = act.user_id
         where u.created_at::date between d - 60 and d group by 1) x), '{}'::jsonb),
@@ -420,7 +437,7 @@ language sql stable security definer set search_path = '' as $$
     -- were set up; of those made 7 and 30 days before, how many of the set-up ones and of the others were active on d
     'setup', jsonb_build_object(
       'd1', (select jsonb_build_object('cohort', d - 1, 'signups', count(*), 'set_up', count(*) filter (where public.studyboard_set_up(u.id, u.created_at)))
-             from auth.users u where u.created_at::date = d - 1),
+             from acc u where u.created_at::date = d - 1),
       'd7', (select jsonb_build_object('cohort', d - 7, 'set_up', count(*) filter (where s), 'other', count(*) filter (where not s))
              from (select public.studyboard_set_up(u.id, u.created_at) s from act join auth.users u on u.id = act.user_id where u.created_at::date = d - 7) x),
       'd30', (select jsonb_build_object('cohort', d - 30, 'set_up', count(*) filter (where s), 'other', count(*) filter (where not s))
@@ -451,8 +468,8 @@ begin
     computed_at = now();
   -- weekly and monthly actives: only in the nightly save (they read 30 days of saves), and kept from the first count
   update public.studyboard_stats_daily t set
-    active_7d = coalesce(t.active_7d, (select count(distinct i.user_id) from public.items i where i.updated_at >= (p_day - 6)::timestamptz and i.updated_at < (p_day + 1)::timestamptz)),
-    active_30d = coalesce(t.active_30d, (select count(distinct i.user_id) from public.items i where i.updated_at >= (p_day - 29)::timestamptz and i.updated_at < (p_day + 1)::timestamptz))
+    active_7d = coalesce(t.active_7d, (select count(distinct i.user_id) from public.items i where i.updated_at >= (p_day - 6)::timestamptz and i.updated_at < (p_day + 1)::timestamptz and i.user_id <> all ((select public.studyboard_stats_hidden())::uuid[]))),
+    active_30d = coalesce(t.active_30d, (select count(distinct i.user_id) from public.items i where i.updated_at >= (p_day - 29)::timestamptz and i.updated_at < (p_day + 1)::timestamptz and i.user_id <> all ((select public.studyboard_stats_hidden())::uuid[])))
     where t.day = p_day;
   insert into public.studyboard_stats_cohorts as c (day, cohort, active)
     select p_day, k::date, v::int from jsonb_each_text(s -> 'cohorts') e(k, v)
@@ -522,16 +539,17 @@ grant execute on function public.studyboard_pmf_done() to authenticated;
 -- For the stats page only (called inside studyboard_launch_stats, which checks the viewer)
 create or replace function public.studyboard_pmf_results() returns jsonb
 language sql stable security definer set search_path = '' as $$
+  with res as (select r.* from public.studyboard_pmf_responses r where r.user_id <> all ((select public.studyboard_stats_hidden())::uuid[]))
   select jsonb_build_object(
-    'answers', (select count(*) from public.studyboard_pmf_responses where answer <> 'na'),
-    'very', (select count(*) from public.studyboard_pmf_responses where answer = 'very'),
-    'somewhat', (select count(*) from public.studyboard_pmf_responses where answer = 'somewhat'),
-    'not', (select count(*) from public.studyboard_pmf_responses where answer = 'not'),
-    'na', (select count(*) from public.studyboard_pmf_responses where answer = 'na'),
+    'answers', (select count(*) from res where answer <> 'na'),
+    'very', (select count(*) from res where answer = 'very'),
+    'somewhat', (select count(*) from res where answer = 'somewhat'),
+    'not', (select count(*) from res where answer = 'not'),
+    'na', (select count(*) from res where answer = 'na'),
     'benefits', coalesce((select jsonb_agg(jsonb_build_object('answer', r.answer, 'benefit', r.benefit, 'missing', r.missing, 'day', r.created_at::date) order by r.created_at desc)
-                          from public.studyboard_pmf_responses r where r.benefit is not null or r.missing is not null), '[]'::jsonb),
+                          from res r where r.benefit is not null or r.missing is not null), '[]'::jsonb),
     'calls', coalesce((select jsonb_agg(jsonb_build_object('email', u.email, 'answer', r.answer, 'day', r.created_at::date) order by r.created_at desc)
-                       from public.studyboard_pmf_responses r join auth.users u on u.id = r.user_id where r.call_ok), '[]'::jsonb))
+                       from res r join auth.users u on u.id = r.user_id where r.call_ok), '[]'::jsonb))
 $$;
 revoke all on function public.studyboard_pmf_results() from public, anon, authenticated;
 
@@ -539,7 +557,7 @@ revoke all on function public.studyboard_pmf_results() from public, anon, authen
 -- can't: the daily "was active" notes are deleted each night). Fills in only days not saved yet, so it can be run again.
 insert into public.studyboard_stats_setup (cohort, signups, set_up)
   select u.created_at::date, count(*), count(*) filter (where public.studyboard_set_up(u.id, u.created_at))
-  from auth.users u where u.created_at::date < current_date - 1 and u.created_at::date >= current_date - 400 group by 1
+  from auth.users u where u.id <> all ((select public.studyboard_stats_hidden())::uuid[]) and u.created_at::date < current_date - 1 and u.created_at::date >= current_date - 400 group by 1
 on conflict (cohort) do nothing;
 
 -- Who may open the stats page (website/stats/): the emails in studyboard_config 'stats_viewers'.
@@ -567,7 +585,7 @@ begin
                           where x.cohort >= current_date - n and x.day - x.cohort in (1, 7, 30)), '[]'::jsonb),
     'setup', coalesce((select jsonb_agg(to_jsonb(x) - 'computed_at' order by x.cohort) from public.studyboard_stats_setup x where x.cohort >= current_date - n), '[]'::jsonb),
     'survey', public.studyboard_pmf_results(),
-    'totals', jsonb_build_object('accounts', (select count(*) from auth.users), 'invite_rewards', (select count(*) from public.studyboard_ref_rewards)),
+    'totals', jsonb_build_object('accounts', (select count(*) from auth.users u where u.id <> all ((select public.studyboard_stats_hidden())::uuid[])), 'invite_rewards', (select count(*) from public.studyboard_ref_rewards r where r.user_id <> all ((select public.studyboard_stats_hidden())::uuid[]))),
     'versions', (select value from public.app_flags where key = 'version_policy'),
     'platforms', coalesce((select jsonb_agg(jsonb_build_object('day', c.day, 'platform', c.platform, 'account', c.account, 'n', c.n)) from public.studyboard_daily_checkins c
                             where c.day >= d0), '[]'::jsonb),
@@ -601,6 +619,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare f text; l text := lower(coalesce(p_lang, ''));
 begin
   if p_day is null or p_day < current_date - 4 or p_day > current_date + 1 then return; end if;
+  if auth.uid() = any (public.studyboard_stats_hidden()) then return; end if;
   perform public.studyboard_usage_add(p_day, 'sum', 'reports', 1);
   for f in select distinct lower(x) from unnest(coalesce(p_features, '{}'::text[])) x where lower(x) ~ '^[a-z][a-z0-9_]{1,23}$' limit 40 loop
     perform public.studyboard_usage_add(p_day, 'feature', f, 1);
@@ -631,6 +650,7 @@ create trigger studyboard_count_deletion after delete on auth.users for each row
 create or replace function public.studyboard_count_event() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if new.user_id = any (public.studyboard_stats_hidden()) then return new; end if;
   if tg_table_name = 'group_members' then
     if new.role = 'member' then perform public.studyboard_usage_add(current_date, 'event', 'group_join', 1); end if;
   elsif tg_table_name = 'share_saves' then
@@ -657,6 +677,7 @@ end $$;
 create or replace function public.studyboard_usage_since(p_from date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare up jsonb := '[]'::jsonb; er jsonb := '[]'::jsonb; cr jsonb := '[]'::jsonb; fb jsonb := '[]'::jsonb; lib jsonb; inv jsonb; k bigint;
+        hide uuid[] := public.studyboard_stats_hidden();   -- left out of the counts by account
 begin
   -- credits per day: earned (study rewards and gifts), bought, and spent in the shop
   if to_regclass('public.studyboard_credit_ledger') is not null then
@@ -665,31 +686,31 @@ begin
                  coalesce(sum(delta) filter (where delta > 0 and reason !~* ''^(buy|order|reverse)''), 0) e,
                  coalesce(sum(delta) filter (where delta > 0 and reason ~* ''^(buy|order)''), 0) b,
                  coalesce(-sum(delta) filter (where delta < 0 and reason !~* ''^reverse''), 0) s
-               from public.studyboard_credit_ledger where created_at >= $1 group by 1) x' into cr using p_from::timestamptz;
+               from public.studyboard_credit_ledger where created_at >= $1 and user_id <> all ($2) group by 1) x' into cr using p_from::timestamptz, hide;
   end if;
   -- feedback and bug reports per category (the messages themselves stay in bug_reports)
   if to_regclass('public.bug_reports') is not null then
     execute 'select coalesce(jsonb_agg(jsonb_build_object(''category'', c, ''n'', n, ''open'', o)), ''[]''::jsonb) from (
                select coalesce(nullif(category, ''''), ''other'') c, count(*) n, count(*) filter (where status = ''new'') o
-               from public.bug_reports where created_at >= $1 group by 1) x' into fb using p_from::timestamptz;
+               from public.bug_reports where created_at >= $1 and (user_id is null or user_id <> all ($2)) group by 1) x' into fb using p_from::timestamptz, hide;
   end if;
   -- what accounts have now: at least one of each kind, study groups, reminders on, and storage
   lib := jsonb_build_object(
     'kinds', coalesce((select jsonb_object_agg(kind, n) from (select i.kind, count(distinct i.user_id) n from public.items i
-                        where i.kind in ('course', 'task', 'deck', 'note', 'event') group by 1) x), '{}'::jsonb),
-    'in_groups', (select count(distinct m.user_id) from public.group_members m),
+                        where i.kind in ('course', 'task', 'deck', 'note', 'event') and i.user_id <> all (hide) group by 1) x), '{}'::jsonb),
+    'in_groups', (select count(distinct m.user_id) from public.group_members m where m.user_id <> all (hide)),
     'storage', case when to_regclass('public.studyboard_usage') is not null then (select to_jsonb(x) from (select coalesce(sum(data_bytes), 0) data_bytes, coalesce(sum(file_bytes), 0) file_bytes,
-                 coalesce(sum(backup_bytes), 0) backup_bytes, count(*) filter (where file_bytes > 0) with_files from public.studyboard_usage) x) end);
+                 coalesce(sum(backup_bytes), 0) backup_bytes, count(*) filter (where file_bytes > 0) with_files from public.studyboard_usage where user_id <> all (hide)) x) end);
   if to_regclass('public.study_groups') is not null then
-    execute 'select count(*) from public.study_groups' into k; lib := lib || jsonb_build_object('group_count', k);
+    execute 'select count(*) from public.study_groups where owner_id is null or owner_id <> all ($1)' into k using hide; lib := lib || jsonb_build_object('group_count', k);
   end if;
   if to_regclass('public.push_subscriptions') is not null then
-    execute 'select count(distinct user_id) from public.push_subscriptions' into k; lib := lib || jsonb_build_object('reminders', k);
+    execute 'select count(distinct user_id) from public.push_subscriptions where user_id <> all ($1)' into k using hide; lib := lib || jsonb_build_object('reminders', k);
   end if;
   -- invites in this period: joined, counted, held as the inviter's own (alias, same device), still waiting
   inv := (select jsonb_build_object('joined', count(*), 'counted', count(*) filter (where f.qualified_at is not null),
             'held', count(*) filter (where f.hold is not null), 'waiting', count(*) filter (where f.qualified_at is null and f.hold is null and current_date <= f.first_day + 30))
-          from public.studyboard_referrals f where f.created_at >= p_from::timestamptz);
+          from public.studyboard_referrals f where f.created_at >= p_from::timestamptz and f.referred <> all (hide));
   if to_regclass('public.studyboard_upgrade_stats') is not null then
     execute 'select coalesce(jsonb_agg(jsonb_build_object(''reason'', reason, ''event'', event, ''n'', n)), ''[]''::jsonb)
              from (select reason, event, sum(n) n from public.studyboard_upgrade_stats where day >= $1 group by 1, 2) x' into up using p_from;

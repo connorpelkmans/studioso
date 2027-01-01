@@ -303,7 +303,7 @@
       (pol && Object.keys(pol).length ? "<code>" + esc(JSON.stringify(pol)) + "</code>" : "none (every version syncs)") + ". Days are UTC; today's numbers are so far.";
     $("st-sub").textContent = "Totals only, the last " + days + " days. No one is tracked.";
     glance(rows, days, null);
-    loadStarter(days); loadMore(rows, days, loads); loadHoliday(loads);
+    loadStarter(days); loadMore(rows, days, loads); loadHoliday(loads); loadStyle(loads);
   }
   function widths() { Array.prototype.forEach.call(document.querySelectorAll(".st-hf[data-w]"), function (el) { el.style.width = el.getAttribute("data-w") + "%"; }); }
 
@@ -394,6 +394,37 @@
       B.innerHTML = table(["Gift", "Opened", "Saw the Present"], (d.gifts || []).slice().sort(function (a, b) { return at(b) - at(a); }).map(function (g) {
         return "<tr><td>" + esc(GIFTS[g.key] || g.key) + "</td>" + cell(N(g, "opened"), N(g, "guests_opened")) + cell(N(g, "seen"), N(g, "guests_seen")) + "</tr>"; })) +
         '<p class="st-fine">Out of ' + fmt(N(d, "accounts")) + " accounts with something saved. Opened counts every gift so far; Saw the Present starts with the update that added this page.</p>";
+    }).catch(function (e) { say("Couldn't load this: " + esc(e && e.message)); });
+  }
+
+  // Themes and companions in use (supabase-style-stats.sql counts them by id and place; names.js has the names). An account that never
+  // picked a companion has its theme's first one
+  function loadStyle(mine) {
+    var A = $("st-themes"), B = $("st-comps"), say = function (h) { A.innerHTML = B.innerHTML = '<p class="st-empty">' + h + "</p>"; }; say("Loading…");
+    sb.rpc("studyboard_style_stats").then(function (res) {
+      if (mine !== loads) return;
+      if (res.error) { say(/does not exist|PGRST202|42883/.test(res.error.message + " " + res.error.code) ? "Run <code>supabase-style-stats.sql</code> to see this." : "Couldn't load this: " + esc(res.error.message)); return; }
+      var d = res.data || {}, T = (window.STYLE_NAMES || {}).themes || {}, C = (window.STYLE_NAMES || {}).companions || {}, N = function (x, k) { return Number(x[k]) || 0; };
+      var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); }, all = N(d, "accounts"), off = N(d, "off"), on = all - off;
+      var theme = function (k) { return k === "photo" ? "Your Photo" : k === "plain" ? "Plain themes" : has(T, k) ? T[k] : k; };
+      var by = function (a, b) { return b.n - a.n || b.active - a.active || (a.name < b.name ? -1 : 1); };
+      var used = (d.themes || []).map(function (t) { return {id: t.skin, name: theme(t.skin), n: N(t, "n"), active: N(t, "active"), paying: N(t, "paying"), chose: N(t, "chose")}; }).sort(by);
+      var never = used.reduce(function (a, t) { return a + t.n - t.chose; }, 0);
+      A.innerHTML = table(["Theme", "Accounts", "Share", "Active in 30 Days", "Paying Now"], used.map(function (t) {
+        return "<tr><td>" + esc(t.name) + "</td><td>" + fmt(t.n) + "</td><td>" + pct(t.n, all) + "</td><td>" + fmt(t.active) + "</td><td>" + fmt(t.paying) + "</td></tr>"; })) +
+        '<p class="st-fine">Out of ' + fmt(all) + " accounts with something saved. " + fmt(never) + " never picked a theme, so they have Classic. A theme that isn't listed has no one on it. Devices without an account aren't counted.</p>";
+      // which companion: the theme's own set, or the plain one for themes without a set (a photo theme's are the person's own choice)
+      var sum = {}, who = function (set, slot) {
+        var l = has(C, set) ? C[set] : null, nm = l && l[slot], k = nm ? set + ":" + slot : "other";
+        return sum[k] || (sum[k] = {name: nm || "Other", theme: nm ? theme(set) : "", n: 0, active: 0, paying: 0, picked: 0}); };
+      (d.companions || []).forEach(function (c) {
+        var own = Number(c.own), plain = Number(c.plain), mineSet = c.skin !== "plain" && has(C, c.skin);
+        var x = c.skin === "photo" && own >= 0 ? who("", 0) : mineSet ? who(c.skin, Math.max(0, own)) : who("plain", Math.max(0, plain));
+        x.n += N(c, "n"); x.active += N(c, "active"); x.paying += N(c, "paying"); });
+      (d.picked || []).forEach(function (p) { if (has(C, p.theme) && C[p.theme][Number(p.slot)]) who(p.theme, Number(p.slot)).picked += N(p, "n"); });
+      B.innerHTML = table(["Companion", "Theme", "Accounts", "Share", "Active in 30 Days", "Paying Now", "Picked by Hand"], Object.keys(sum).map(function (k) { return sum[k]; }).sort(function (a, b) { return by(a, b) || b.picked - a.picked; }).map(function (c) {
+        return "<tr><td>" + esc(c.name) + "</td><td>" + (c.theme ? esc(c.theme) : "–") + "</td><td>" + fmt(c.n) + "</td><td>" + pct(c.n, on) + "</td><td>" + fmt(c.active) + "</td><td>" + fmt(c.paying) + "</td><td>" + fmt(c.picked) + "</td></tr>"; })) +
+        '<p class="st-fine">' + fmt(off) + " of " + fmt(all) + " accounts turned their companion off; Share is of the rest. Each theme starts with its first companion, so Picked by Hand shows who people chose themselves, in any theme they've used. Other is a photo theme's, or an extra one.</p>";
     }).catch(function (e) { say("Couldn't load this: " + esc(e && e.message)); });
   }
 
