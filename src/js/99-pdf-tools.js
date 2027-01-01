@@ -1390,8 +1390,11 @@ function reviewMemoryStore(){
       step(k); let bmp; try { bmp = await createImageBitmap(s.files[k], {imageOrientation: "from-image"}); } catch (e) { bad.push(s.files[k].name); continue; }
       const sc = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(bmp.width * sc)); cv.height = Math.max(1, Math.round(bmp.height * sc)); const cx = cv.getContext("2d");
       const png = /png|gif|webp/i.test(s.files[k].type); if (!png) { cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); } cx.drawImage(bmp, 0, 0, cv.width, cv.height); if (bmp.close) bmp.close();
-      const blob = await new Promise(res => cv.toBlob(res, png ? "image/png" : "image/jpeg", 0.88)), data = new Uint8Array(await blob.arrayBuffer());
-      const img = png ? await doc.embedPng(data) : await doc.embedJpg(data), w = 612, h = Math.max(1, Math.round(612 * cv.height / cv.width)); doc.addPage([w, h]).drawImage(img, {x: 0, y: 0, width: w, height: h}); cv.width = cv.height = 0;
+      const to = (t, q) => new Promise(res => cv.toBlob(res, t, q)); let blob = await to(png ? "image/png" : "image/jpeg", 0.88);
+      // a photo kept as a PNG or WebP would make a huge PDF: a JPEG when that's far smaller (drawings and screenshots stay as they are)
+      if (png && blob.size > 1200000) { cx.globalCompositeOperation = "destination-over"; cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); const j = await to("image/jpeg", 0.92); if (j && j.size < blob.size * 0.5) blob = j; }
+      const data = new Uint8Array(await blob.arrayBuffer());
+      const img = blob.type === "image/png" ? await doc.embedPng(data) : await doc.embedJpg(data), w = 612, h = Math.max(1, Math.round(612 * cv.height / cv.width)); doc.addPage([w, h]).drawImage(img, {x: 0, y: 0, width: w, height: h}); cv.width = cv.height = 0;
     }
     const some = bad.slice(0, 3).join(", ") + (bad.length > 3 ? ` and ${bad.length - 3} more` : "");
     if (!doc.getPageCount()) throw new Error(`Couldn't read ${bad.length === 1 ? "that picture" : "those pictures"}. Try a JPEG or PNG${bad.some(n => /\.hei[cf]$/i.test(n)) ? " (this browser can't open HEIC photos)" : ""}.`);
