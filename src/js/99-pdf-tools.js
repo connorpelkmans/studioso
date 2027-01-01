@@ -658,7 +658,7 @@ function reviewMemoryStore(){
       catch (err) {
         if (!(err && err.name === "PasswordException")) throw new Error("Couldn't read that PDF. It may be damaged.");
         if (tries >= 3) throw new Error("That password didn't work. Check it and try again.");
-        pw = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to convert it.", input: {label: "Password", max: 128}, yes: "Open", no: "Cancel"}); if (pw == null || !pw) return null;
+        pw = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to convert it.", input: {label: "Password", type: "password", max: 128}, yes: "Open", no: "Cancel"}); if (pw == null || !pw) return null;
       }
     }
   }

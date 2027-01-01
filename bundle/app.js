@@ -23314,7 +23314,7 @@ function askBox(o){
   return new Promise(res => {
     let d = document.getElementById("askDlg");
     if (!d) { d = document.createElement("dialog"); d.id = "askDlg"; d.className = "ask-dlg"; document.body.appendChild(d); }
-    const inp = o.input ? `<label class="f"><span class="lh">${esc(o.input.label || "")}</span><input type="${o.input.type === "date" ? "date" : "text"}" id="askIn" maxlength="${Number(o.input.max) || 200}" value="${esc(o.input.value || "")}" autocomplete="off"></label>` : "";
+    const inp = o.input ? `<label class="f"><span class="lh">${esc(o.input.label || "")}</span><input type="${o.input.type === "date" || o.input.type === "password" ? o.input.type : "text"}" id="askIn" maxlength="${Number(o.input.max) || 200}" value="${esc(o.input.value || "")}" autocomplete="off"></label>` : "";
     d.innerHTML = `<form class="sheet ask-sheet"><div class="sheet-head"><h2>${esc(o.title || "Are you sure?")}</h2></div><div class="sheet-body">${o.text ? `<p style="margin:0">${esc(o.text)}</p>` : ""}${inp}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" id="askNo">${esc(o.no || "Cancel")}</button>${o.alt ? `<button type="button" class="btn" id="askAlt">${esc(o.alt)}</button>` : ""}<button type="submit" class="btn ${o.danger ? "danger" : "primary"}" id="askYes">${esc(o.yes || "OK")}</button></div></form>`;
     let done = false;
@@ -24588,7 +24588,9 @@ function loadPdfJs(){
   if (!pdfReady) pdfReady = (async () => {
     const mod = await import(new URL(PDFJS_URL, document.baseURI).href);
     mod.GlobalWorkerOptions.workerSrc = new URL(PDFW_URL, document.baseURI).href;
-    window.pdfjsLib = mod;
+    // (this PDF.js closes a PDF through the task that opened it; the app closes the PDF itself, in many places)
+    const closes = d => { const D = Object.getPrototypeOf(d); if (typeof d.destroy !== "function") D.destroy = function(){ return this.loadingTask.destroy(); }; };
+    window.pdfjsLib = Object.assign({}, mod, {getDocument: o => { const t = mod.getDocument(o); t.promise.then(closes, () => {}); return t; }});
   })().catch(e => { pdfReady = null; throw e; });
   return pdfReady;
 }
@@ -112221,19 +112223,21 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         R.doc = doc; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn(); if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit(); return;
       }
       await loadPdfJs();
-      let doc = null, pw = "";
-      // a PDF with a password asks for it (up to three tries); the password isn't kept
+      // (one the editor has just saved, or opens again, with what was typed for it a moment ago)
+      const pass = P.pdfPass && P.pdfPass.id === rev.assetId ? P.pdfPass : null; P.pdfPass = null;
+      let doc = null, pw = pass ? pass.pw : "";
+      // a PDF with a password asks for it (up to three tries); the password is forgotten when the reader closes
       for (let tries = 0; !doc; tries++) {
         try { doc = await window.pdfjsLib.getDocument(Object.assign({data: bytes.slice()}, PDF_OPTS, bytes.length < 40e6 ? {fontExtraProperties: true} : {}, pw ? {password: pw} : {})).promise; }   // (the fonts' names, bold and italic, which the editor goes by: a little more memory, so not for a huge file)
         catch (err) {
           if (!(err && err.name === "PasswordException") || tries >= 3 || R !== my) throw err;
-          const v = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to open it.", input: {label: "Password", max: 128}, yes: "Open", no: "Cancel"});
+          const v = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to open it.", input: {label: "Password", type: "password", max: 128}, yes: "Open", no: "Cancel"});
           if (v == null) { if (R === my) { const box = $("#pdrPages"); if (box) box.innerHTML = `<p class="pdr-wait">This PDF needs its password to open.</p>`; } return; }
           pw = v;
         }
       }
       if (R !== my) { try { doc.destroy(); } catch (e) {} return; }
-      R.doc = doc; R.pw = !!pw; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn();
+      R.doc = doc; R.pw = pw; R.owner = (pass && pass.owner) || ""; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn();
       if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit();
     } catch (e) {
       if (R !== my) return;
@@ -122337,7 +122341,7 @@ async function pdeBake(L, bytes, edits, opts){
   opts = opts || {};
   const doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
   // an encrypted file's content can't be rewritten without its key: refuse, rather than write a broken file
-  if (doc.isEncrypted) { const err = new Error("This PDF is locked (encrypted), so it can't be edited here."); err.code = "locked"; throw err; }
+  if (doc.isEncrypted) { const err = new Error("This PDF is locked, so it can't be changed without its password."); err.code = "locked"; throw err; }
   if (opts.fontkit) doc.registerFontkit(pdeFontkit(opts.fontkit));
   const pages = doc.getPages(), std = {}, custom = {};
   const report = {removed: 0, covered: 0, kept: 0, swapped: 0, mixed: 0, missingFonts: 0, missingImages: 0, fields: 0, fieldsSkipped: 0, annots: 0, qmarks: 0, left: 0, swept: true, signed: pdeSigned(L, doc)}, old = new Set();
@@ -122644,9 +122648,9 @@ async function pdeBake(L, bytes, edits, opts){
    plan: [{s: 0 for this PDF or the number of an added PDF, p: its page (1 based), rot: degrees to turn}, or {blank: [width, height]}] */
 async function pdeReorg(L, bytes, plan, others){
   const doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
-  if (doc.isEncrypted) { const err = new Error("This PDF is locked (encrypted), so its pages can't be changed here."); err.code = "locked"; throw err; }
+  if (doc.isEncrypted) { const err = new Error("This PDF is locked, so its pages can't be changed without its password."); err.code = "locked"; throw err; }
   const own = doc.getPages(), extra = [], N = L.PDFName.of;
-  for (const b of others || []) { const d = await L.PDFDocument.load(b, {ignoreEncryption: true}); if (d.isEncrypted) { const err = new Error("One of the added PDFs is locked (encrypted)."); err.code = "locked"; throw err; } extra.push(d); }
+  for (const b of others || []) { const d = await L.PDFDocument.load(b, {ignoreEncryption: true}); if (d.isEncrypted) { const err = new Error("One of the added PDFs is locked with a password."); err.code = "locked"; throw err; } extra.push(d); }
   // a page can take its size, fonts and turn from a group of pages it's in: it gets its own before it's moved out of the group
   for (const pg of own) for (const k of ["Resources", "MediaBox", "CropBox", "Rotate"]) if (!pg.node.get(N(k))) { const v = pg.node.getInheritableAttribute(N(k)); if (v) pg.node.set(N(k), v); }
   // every page's own turn, read before any page is turned (a copy is made of the page as it was)
@@ -122953,10 +122957,70 @@ function pdrAsk(pages, q, prev, max){
     }));
     pdeMoreSet(fontkit, more); return {fontkit, more};
   }
+  // The bigger tools (locked PDFs, Redact and more) are a file of their own, loaded the first time one is used (99-pdf-plus.js)
+  const loadPlus = () => loadScript((window.SB_LAZY || {}).pdfplus || "bundle/pdfplus.js", "SBPDFX", "Couldn't load this PDF tool. Check your connection and try again.");
+  /* A locked PDF: unlocked in memory for the editor, when the password it was opened with (or its owner's) allows changing it. The
+     passwords are forgotten when the reader closes, and a saved version keeps its lock unless the student says otherwise (lockAsk) */
+  const isLocked = b => { for (let i = b.indexOf(47); i >= 0 && i < b.length - 8; i = b.indexOf(47, i + 1)) if (b[i + 1] === 69 && b[i + 2] === 110 && b[i + 3] === 99 && b[i + 4] === 114 && b[i + 5] === 121 && b[i + 6] === 112 && b[i + 7] === 116) return true; return false; };   // "/Encrypt", which is never itself locked
+  const unlock = async (raw, open, owner) => (await loadPlus()).unlock(await loadCrypt(), pdeSweep, raw, open, owner);
+  const OPEN = {none: true, edit: true, form: true, notes: true}, LOCK_TEXT = "This PDF's owner doesn't allow changes, so it can't be changed without the owner's password.";
+  function lockOf(S){
+    const r = R(); if (!S || !r || r.fid !== S.fid || r.rev !== S.rev) return Promise.reject(new Error("closed"));
+    if (!S.lock) {
+      const bp = P.readerBytes();
+      S.lock = bp.then(raw => isLocked(raw) ? unlock(raw, r.pw || "", r.owner || undefined).then(un => un.wrong ? unlock(raw, r.pw || "") : un) : OPEN);
+      S.lock.then(un => { S.un = un; }, () => { S.lock = null; });
+    }
+    return S.lock;
+  }
+  // the open PDF's bytes, for changing: need is what will be changed ("form": only its answers, "notes": only what's put on top of it)
+  function fileBytes(need){
+    const S = E, bp = P.readerBytes(); bp.catch(() => {});   // asked for now, while the reader is surely open
+    return lockOf(S).then(un => { if (un.none) return bp; if (!un.edit && !(need && un[need])) throw Object.assign(new Error(LOCK_TEXT), {code: "locked"}); return un.bytes; });
+  }
+  const needOf = (list, marks) => list.some(e => e.k !== "f") ? "edit" : marks ? "notes" : "form";
+  // may this be changed? If its owner doesn't let people, their password is asked for
+  async function mayChange(S, need){
+    let un; try { un = await lockOf(S); } catch (err) { toast((err && err.message !== "closed" && err.message) || "Couldn't open this PDF for changes."); return false; }
+    if (un.edit || (need && un[need])) return true;
+    for (let k = 0; k < 4; k++) {
+      const v = await askBox({title: k ? "That Password Didn't Work" : "Its Owner Limited This PDF", text: k ? "Type the owner's password. It can be a different one from the password that opens the PDF." : (un.form ? "You can fill in its form, but its owner doesn't let people change anything else." : "You can read it, but its owner doesn't let people change it.") + " To change it, type the owner's password.", input: {label: "Owner's password", type: "password", max: 128}, yes: "Unlock", no: "Cancel"});
+      if (v == null || E !== S || !R()) return false;
+      let got = {wrong: true}; try { if (v) got = await unlock(await P.readerBytes(), R().pw || "", v); } catch (err) { toast((err && err.message) || "Couldn't unlock this PDF."); return false; }
+      if (!got.wrong && E === S) { S.un = got; S.lock = Promise.resolve(got); S.lib = S.libv = null; S.locked = false; if (S.on) { libReady(S); repaint(); bar(); } return true; }
+    }
+    return false;
+  }
+  // what's kept on a changed copy: "must" (limits only the owner may lift), "pw" (it opens with a password), "limits" (the owner's own, and
+  // they're editing as the owner), or "" (nothing to keep)
+  const lockKind = un => !un || un.none ? "" : !un.full && !un.may.all ? "must" : un.open ? "pw" : !un.may.all ? "limits" : "";
+  const lockedHint = S => toast("Its owner lets people fill in this form, and nothing else.", null, {label: "Unlock…", fn: () => { if (E === S) mayChange(S); }});
+  // "keep", "off", or null when they changed their mind
+  async function lockAsk(S){
+    const k = lockKind(await lockOf(S)); if (!k) return "off"; if (k === "must") return "keep";
+    const a = await askBox(k === "pw" ? {title: "Keep the Password?", text: "This PDF opens with a password. Keep it on the version you're saving, or save it without one?", yes: "Keep It", alt: "Save Without It", no: "Cancel"}
+      : {title: "Keep the Owner's Limits?", text: "This PDF has limits on changing, printing or copying it. Keep them (and the same owner's password) on the version you're saving, or save it without them?", yes: "Keep Them", alt: "Save Without Them", no: "Cancel"});
+    return a === "alt" ? "off" : a ? "keep" : null;
+  }
+  // the reader is about to open this PDF again: with what was typed for it, rather than asking again
+  const passOn = () => { const r = R(), un = E && E.un; if (r && r.pw != null && (r.pw || (un && un.owner))) P.pdfPass = {id: r.rev, pw: r.pw || "", owner: (un && un.owner) || ""}; };
+  const relock = async (bytes, un) => (await loadPlus()).relock(await loadCrypt(), pdeSweep, bytes, un);
+  // another PDF, for adding its pages: unlocked when it's locked (null: not given)
+  async function openLocked(raw, name){
+    if (!isLocked(raw)) return raw;
+    let pw = "", un = await unlock(raw, pw);
+    for (let k = 0; un.shut || un.wrong || !un.edit; k++) {
+      if (k > 3) throw new Error("That password didn't work. Check it and try again.");
+      const own = !un.shut && !un.wrong ? un : null, v = await askBox({title: k ? "That Password Didn't Work" : own ? "Its Owner Limited This PDF" : "This PDF Has a Password", text: own ? `“${name}” opens, but its owner doesn't let people take its pages. Type the owner's password to add them.` : `Type the password of “${name}” to add its pages.`, input: {label: own ? "Owner's password" : "Password", type: "password", max: 128}, yes: "Unlock", no: "Cancel"});
+      if (!v) return null;
+      if (own) { const g = await unlock(raw, pw, v); un = g.wrong ? Object.assign({}, own) : g; } else { pw = v; un = await unlock(raw, pw); }
+    }
+    return un.bytes;
+  }
   // The open file as pdf-lib sees it, to check which letters each of its fonts has
   function libDoc(){
     const S = E; if (!S) return Promise.reject(new Error("closed"));
-    if (!S.lib) S.lib = (async () => { const L = await loadLib(), bytes = await P.readerBytes(); const v = {L, doc: await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true})}; S.libv = v; return v; })();
+    if (!S.lib) S.lib = (async () => { const L = await loadLib(), bytes = await fileBytes("form"); const v = {L, doc: await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true})}; S.libv = v; return v; })();
     S.lib.catch(() => { if (S) S.lib = null; });
     return S.lib;
   }
@@ -123211,7 +123275,7 @@ function pdrAsk(pages, q, prev, max){
   function shapesFor(n){
     const S = E; if (!S || !n) return; S.shapes = S.shapes || new Map(); S.shapeP = S.shapeP || new Map(); if (S.shapeP.has(n)) return S.shapeP.get(n);
     const p = (async () => {
-      const page = await pageObj(n), bytes0 = await P.readerBytes(); if (!page || !bytes0 || bytes0.length > 40e6 || E !== S) return;
+      const page = await pageObj(n), bytes0 = await fileBytes("form").catch(() => null); if (!page || !bytes0 || bytes0.length > 40e6 || E !== S) return;
       if (!S.shapeDoc) { S.shapeDoc = window.pdfjsLib.getDocument({data: bytes0.slice(), ...PDF_OPTS, fontExtraProperties: true}).promise; S.shapeDoc.then(d => { S.shapeD = d; if (E !== S) d.destroy(); }, () => {}); }
       const d = await S.shapeDoc, OPS = window.pdfjsLib.OPS, pg = await d.getPage(n), [mine0, his, ol] = await Promise.all([page.getTextContent(), pg.getTextContent(), pg.getOperatorList()]);
       const fams = new Map(), of = new Map(), objs = pg.commonObjs, get = id => { try { return objs.has(id) ? objs.get(id) : null; } catch (e) { return null; } };
@@ -123998,7 +124062,7 @@ function pdrAsk(pages, q, prev, max){
     const hadScanHint = !!E.scanHint; E.scanHint = null;
     const pg = pageOfEv(ev); if (!pg || ev.target.closest(".pde-field,.pde-oldlink")) return;
     ev.stopPropagation();
-    if (E.locked) { toast("This PDF is locked (encrypted), so it can't be edited here."); return; }
+    if (E.locked) { lockedHint(E); return; }
     if (ev.target.closest(".pde-e.editing")) return;
     const hitEl = ev.target.closest(".pde-e"), at = local(pg, ev);
     if (hitEl && !E.place) {
@@ -124550,19 +124614,21 @@ function pdrAsk(pages, q, prev, max){
     return assetBytes(id);
   }
   async function addPdfToPages(bytes, name){
+    const S = E;
     try {
+      bytes = await openLocked(bytes, name); if (!bytes || E !== S || !S.pp) return;
       await loadPdfJs(); const d = await window.pdfjsLib.getDocument({data: bytes.slice(), ...PDF_OPTS}).promise;
       E.pp.docs.push({name: String(name || "PDF").replace(/\.pdf$/i, "").slice(0, 40), bytes, doc: d}); const s = E.pp.docs.length;
       const n = Math.min(d.numPages, 500);   // at most this many from one PDF
       for (let p = 1; p <= n; p++) E.pp.plan.push({s, p, rot: 0, key: s + ":" + p});
       drawGrid(); toast(n < d.numPages ? `Added the first ${n} of ${d.numPages} pages` : `Added ${n} page${n === 1 ? "" : "s"}`);
-    } catch (e) { toast("Couldn't read that PDF."); }
+    } catch (e) { toast(/password|locked/.test((e && e.message) || "") ? e.message : "Couldn't read that PDF."); }
   }
   // Everything waiting (edits and form answers) goes into the file first; the pages are then rearranged from that
   // (the header and watermark go on every page, so they wait: they're drawn on the pages as they end up)
   const docWide = e => e.k === "h" || e.k === "m";
   async function baseBytes(withMarks, skip){
-    const bp = P.readerBytes(), list = mine().filter(e => !(skip && skip(e))); bp.catch(() => {});   // asked for now, while the reader is surely open
+    const bp = fileBytes(), list = mine().filter(e => !(skip && skip(e))); bp.catch(() => {});   // asked for now, while the reader is surely open
     const L = await loadLib(), bytes = await bp;
     if (!list.length && !withMarks) return bytes;
     const S = E, r = await pdeBake(L, bytes, list.map(e => Object.assign({}, e)), await bakeOpts(list, withMarks));
@@ -124574,6 +124640,7 @@ function pdrAsk(pages, q, prev, max){
     if (!(await signedOk())) return;
     const plan = E.pp.plan.map(x => x.blank ? {blank: x.blank} : {s: x.s, p: x.p, rot: x.rot});
     if (plan.every((x, i) => !x.blank && !x.s && x.p === i + 1 && !x.rot) && E.pp.plan.length === R().doc.numPages) { closePanel(); toast("No page changes to apply"); return; }
+    if (!(await mayChange(E))) return; const lock = await lockAsk(E); if (!lock || !E || !E.pp) return;
     const S = E, f0 = fileOf(), fallbackName = editedName(shownName(f0));
     busy = true;
     try {
@@ -124583,20 +124650,20 @@ function pdrAsk(pages, q, prev, max){
       // where each of this PDF's pages went, so highlights and handwriting can follow
       const map = new Map(); E.pp.plan.forEach((x, i) => { if (!x.s && !x.blank && !map.has(x.p)) map.set(x.p, {p: i + 1, rot: x.rot}); });
       closePanel();
-      await storeVersion(out, {S, map, carry: mine().filter(docWide), label: "pages changed", fallbackName});
+      await storeVersion(out, {S, map, carry: mine().filter(docWide), label: "pages changed", fallbackName, lock});
     } catch (err) { toast((err && err.message) || "Couldn't change the pages."); }
     finally { busy = false; S.took = null; if (E) bar(); }
   }
   // the header and watermark drawn on pages that were rearranged
   async function withDocWide(bytes, list){ return list.length ? (await pdeBake(await loadLib(), bytes, list.map(e => Object.assign({}, e)), await bakeOpts(list))).bytes : bytes; }
   async function pagesExtract(){
-    const sel = E.pp.plan.filter(x => E.pp.pick.has(x.key)); if (!sel.length) return;
+    const sel = E.pp.plan.filter(x => E.pp.pick.has(x.key)); if (!sel.length || !(await mayChange(E)) || !E || !E.pp) return;
     try {
       const L = await loadLib(), base = await baseBytes(false, docWide);
       const out = await withDocWide(await pdeReorg(L, base, sel.map(x => x.blank ? {blank: x.blank} : {s: x.s, p: x.p, rot: x.rot}), E.pp.docs.map(d => d.bytes)), mine().filter(docWide));
       const f = fileOf(), nums = sel.filter(x => !x.s && !x.blank).map(x => x.p), list = pageList(nums), name = shownName(f).replace(/\.pdf$/i, "") + (nums.length ? list.length > 40 ? ` (${nums.length} pages)` : ` (page${nums.length === 1 ? "" : "s"} ${list})` : " (pages)") + ".pdf";
       const assets = await getAssets().catch(() => null);
-      const where = assets ? await askBox({title: "Save the Selected Pages", text: `${sel.length} page${sel.length === 1 ? "" : "s"} as a new PDF, “${name}”.`, yes: "Add to My Files", no: "Download Instead", dismiss: null}) : false;
+      const where = assets ? await askBox({title: "Save the Selected Pages", text: `${sel.length} page${sel.length === 1 ? "" : "s"} as a new PDF, “${name}”.${E.un && !E.un.none && lockKind(E.un) ? " It won't have this PDF's password or limits." : ""}`, yes: "Add to My Files", no: "Download Instead", dismiss: null}) : false;
       if (where === null) return;   // Escape, or a tap outside: neither
       if (where) {
         const up = await assets.upload(new File([out], name, {type: "application/pdf"}), {type: "application/pdf", courseId: f.courseId, folderId: f.folderId});
@@ -124800,6 +124867,7 @@ function pdrAsk(pages, q, prev, max){
     const pl = await splitPlan(); if (pl.err) { if (msg) { msg.textContent = pl.err; msg.classList.add("bad"); } return; }
     const f = fileOf(), name = (String(($("#pdeSpName") || {}).value || "").trim().replace(/[\\/:*?"<>|]+/g, "-") || "Reading").replace(/(\.pdf)?$/i, ".pdf");
     const tsel = ($("#pdeSpTask") || {}).value || "", S = E;
+    if (!(await mayChange(S)) || E !== S) return;
     if (go) go.disabled = true; if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Making it…`;
     try {
       const L = await loadLib(), base = await baseBytes(false, docWide), r = R();
@@ -124907,7 +124975,7 @@ function pdrAsk(pages, q, prev, max){
     const T = tapWord(), drag = E.tool === "mark" && !e && SHAPES.find(x => x[0] === E.shape && !["check", "cross", "dot"].includes(x[0]));
     // how to finish typing where Enter makes a new line, and what a picked text box can do
     const finish = typing && e.k !== "t" ? (tap ? "Tap away from it to finish" : `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter or click away to finish`) : "";
-    return E.locked ? "This PDF is locked (encrypted), so it can't be edited here."
+    return E.locked ? "Its owner lets people fill in the form, and nothing else."
       : E.panel ? ""   // the panel says what it's for
       : E.scanHint ? "This page is a scan: a picture of its words. Recognize Text turns them into text you can change."
       : E.place ? (E.place.text != null ? `${T} where “${E.place.text}” goes` : E.place.sig ? `${T} the line your signature goes on` : E.place.eq ? `${T} where the equation goes` : `${T} where the picture goes`)
@@ -124959,6 +125027,7 @@ function pdrAsk(pages, q, prev, max){
       </span>${marks}${find}${E.tool === "stamp" ? `<span class="pde-chips" role="group" aria-label="Stamp">${STAMPS.map(t => `<button type="button" class="btn small" data-act="pde-stamp-t" data-id="${t}" aria-pressed="${(E.stamp || {t: "Draft"}).t === t}">${t}</button>`).join("")}<input type="text" id="pdeStampOwn" maxlength="24" placeholder="Your own" value="${esc(STAMPS.includes((E.stamp || {}).t) ? "" : (E.stamp || {}).t || "")}" aria-label="Your own stamp text" style="width:8em">
         <span class="pde-cols">${STAMP_COLS.map(([c, nm]) => `<button type="button" class="pde-col" data-act="pde-stamp-c" data-id="${c}" style="--c:${c}" aria-label="${nm}" aria-pressed="${((E.stamp || {}).c || "#c0262d") === c}"></button>`).join("")}</span><label class="pde-chk"><input type="checkbox" id="pdeStampDate"${(E.stamp || {date: true}).date !== false ? " checked" : ""}> With today's date</label></span>` : ""}${E.tool === "field" && !(e && e.k === "q") ? `<span class="pde-chips"><select id="pdeFieldKind" aria-label="Kind of field to draw">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${(E.fieldKind || "text") === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="btn small" data-act="pde-tool" data-id="fields">Find Blanks…</button></span>` : ""}${e && e.k === "q" ? `<span class="pde-chips" role="group" aria-label="Field"><input type="text" id="pdeFieldName" maxlength="60" value="${esc(e.name || "")}" aria-label="Field name" placeholder="Field name" style="width:9em"><select id="pdeFieldFt" aria-label="Kind of field">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${e.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select></span>` : ""}${E.picSel || (e && e.k === "x") ? `<span class="pde-chips">${pickedSb() ? `<b class="mini">Saved Mark</b>` : `<b class="mini">Picture</b><label class="btn small">Replace…<input type="file" id="pdePicFile" accept="image/png,image/jpeg,image/webp" class="sr"></label>`}${E.picSel ? `<button type="button" class="btn small" data-act="pde-pic-del">Take Out</button>` : ""}</span>` : ""}${picked().length > 1 ? `<span class="pde-chips" role="group" aria-label="Align">${[["l", "Left"], ["c", "Centers"], ["r", "Right"], ["t", "Tops"], ["m", "Middles"], ["b", "Bottoms"], ["h", "Spread Across"], ["v", "Spread Down"]].map(([k, nm]) => `<button type="button" class="btn small" data-act="pde-align" data-id="${k}">${nm}</button>`).join("")}</span>` : ""}${E.tool === "fill" ? `<span class="pde-chips" role="group" aria-label="Quick Fill">${fillChips().map(([k, label, v]) => `<button type="button" class="btn small" data-act="pde-chip" data-id="${k}"${v ? ` title="${esc(v)}"` : " disabled"}>${label}</button>`).join("")}<button type="button" class="link-btn" data-act="pde-me">Your Details…</button>${E.hasTx ? `<button type="button" class="btn small" data-act="pde-fill-fields">Fill Matching Fields</button>` : ""}</span>` : ""}
       ${e && e.k === "l" && !e.del ? `<span class="pde-chips"><button type="button" class="btn small" data-act="pde-link-edit">Change Link</button><span class="mini">${esc(e.page ? `Goes to page ${e.page}` : String(e.url || "").replace(/^mailto:|^https?:\/\//, "").slice(0, 60))}</span></span>` : ""}
+      ${E.locked ? `<span class="pde-chips"><button type="button" class="btn small" data-act="pde-unlock">Unlock…</button></span>` : ""}
       ${E.scanHint ? `<span class="pde-chips"><button type="button" class="btn small ai-btn" data-act="pde-tool" data-id="ocr">${AI_ICON}Recognize Text</button></span>` : ""}
       ${e ? `<button type="button" class="icon-btn pde-del" data-act="pde-del" aria-label="${e.k === "t" || e.k === "p" ? "Undo this edit" : "Remove"}" title="${e.k === "t" || e.k === "p" ? "Put the original text back" : "Remove"}">${ico(IC.trash)}</button>` : ""}
       <span class="mini pde-note${E.signed && !e ? " warn" : ""}" id="pdeMsg" aria-live="polite" title="${esc(msg)}">${esc(msg)}</span></div>`;
@@ -125102,7 +125171,7 @@ function pdrAsk(pages, q, prev, max){
   }
   async function bake(withMarks){
     const f = fileOf(), list = mine(); if (!f || (!list.length && !withMarks)) return null;
-    const bp = P.readerBytes(); bp.catch(() => {});   // asked for now, while the reader is surely open
+    const bp = fileBytes(needOf(list, withMarks)); bp.catch(() => {});   // asked for now, while the reader is surely open
     const L = await loadLib(), bytes = await bp;
     return pdeBake(L, bytes, list.map(e => Object.assign({}, e)), await bakeOpts(list, withMarks));
   }
@@ -125129,6 +125198,7 @@ function pdrAsk(pages, q, prev, max){
     if (!how || !E || E.fid !== f0.id) return;
     // the file and version are kept from here, and the reader stays open (busy) until the PDF is saved
     const S = E, fallbackName = editedName(shownName(f0));
+    if (!(await mayChange(S, needOf(mine())))) return; const lock = await lockAsk(S); if (!lock || E !== S) return;
     busy = true;
     try {
       // a picture or signature added on another device isn't on this one: saving would leave it out of the PDF for good
@@ -125140,7 +125210,7 @@ function pdrAsk(pages, q, prev, max){
       toast("Saving the edited PDF…");
       take(S); const r = await bake(false); if (!r) return;
       S.tookNames = r.report.fieldNames;
-      await storeVersion(r.bytes, {S, label: how === "alt" ? `updated with your edits` : "saved with your edits", replace: how === "alt", fallbackName, report: r.report});
+      await storeVersion(r.bytes, {S, label: how === "alt" ? `updated with your edits` : "saved with your edits", replace: how === "alt", fallbackName, report: r.report, lock});
     } catch (err) { toast((err && /load|locked/.test(err.message || "") && err.message) || "Couldn't save the edited PDF. Your edits are still here."); }
     finally { busy = false; S.took = null; if (E) bar(); }
   }
@@ -125148,11 +125218,13 @@ function pdrAsk(pages, q, prev, max){
   async function storeVersion(bytes, o){
     const S = o.S || E, f0 = state.files[S.fid], r0 = R(), page = r0 && r0.fid === S.fid ? r0.cur || 1 : 1;
     const assets = await getAssets().catch(() => null), carry = o.carry || [];
-    if (!assets) { await deliver(await withDocWide(bytes, carry), o.fallbackName); toast("This device can't store files here, so the PDF was downloaded instead."); return; }
+    // a locked PDF keeps its lock (o.lock "keep": lockAsk), and its next version opens with what was typed for this one
+    const un = o.lock === "keep" ? S.un : null, seal = b => un ? relock(b, un) : b, plain = bytes; bytes = await seal(bytes);
+    if (!assets) { await deliver(carry.length ? await seal(await withDocWide(plain, carry)) : bytes, o.fallbackName); toast("This device can't store files here, so the PDF was downloaded instead."); return; }
     const name = (curRev(f0).name || f0.name).replace(/\s*\(edited\)(?=\.pdf$)/i, "");
     let up;
     try { up = await assets.upload(new File([bytes], name, {type: "application/pdf"}), {type: "application/pdf", courseId: f0.courseId, folderId: f0.folderId}); }
-    catch (err) { toast(err && err.code === "too_large" ? "The PDF is too large to store. It was downloaded instead." : err && err.code === "quota_or_state" ? "File storage is full. The PDF was downloaded instead." : "Couldn't store the PDF. It was downloaded instead."); await deliver(await withDocWide(bytes, carry), o.fallbackName); return; }
+    catch (err) { toast(err && err.code === "too_large" ? "The PDF is too large to store. It was downloaded instead." : err && err.code === "quota_or_state" ? "File storage is full. The PDF was downloaded instead." : "Couldn't store the PDF. It was downloaded instead."); await deliver(carry.length ? await seal(await withDocWide(plain, carry)) : bytes, o.fallbackName); return; }
     try { if (bytes.length < 60e6) await idbSet("pdf:" + up.id, new Blob([bytes], {type: "application/pdf"})); } catch (e) {}
     // (what's being typed is kept before the new version opens)
     if (E === S) typedNow();
@@ -125192,6 +125264,7 @@ function pdrAsk(pages, q, prev, max){
     if (P.locked()) { const L = PL(); if (L && L.pdfMoved) L.pdfMoved(S.fid, old, up.id); }
     const note = [o.report && missingNote(o.report) ? "Note: " + missingNote(o.report) + "." : "", late.some(e => !docWide(e)) ? "What you added while it was saving is still here. Save again to put it in the PDF." : ""].filter(Boolean).join(" ");
     if (note) setTimeout(() => toast(note), 1800);
+    if (un) P.pdfPass = {id: up.id, pw: un.open || "", owner: un.full ? un.owner || "" : ""};
     const still = R() && R().fid === S.fid; if (E === S) { shapesGone(S); E = null; }
     // the new version opens where you were, still in Edit if you were editing (unless the reader was closed meanwhile)
     const at = map && map.get(page) ? map.get(page).p : page;
@@ -125211,6 +125284,16 @@ function pdrAsk(pages, q, prev, max){
     setTimeout(tick, 120);
   }
   /* Turning Edit on and off */
+  // what the editor works out once the file is read: what its owner allows, its signature, its fonts
+  function libReady(S){
+    lockOf(S).then(async un => {
+      if (E !== S || !S.on) return;
+      if (!un.edit && !un.form) { if (!(await mayChange(S)) && E === S && S.on) { setOn(false); toast("Its owner doesn't allow changes, so you can read it but not edit it."); } return; }
+      if (!un.edit) { S.locked = true; S.tool = "text"; bar(); }
+      if (S.big) return;
+      return libDoc().then(v => { if (E !== S) return; S.signed = pdeSigned(v.L, v.doc); probe(mine()); bar(); { const box = $("#pdrPages"), v = box && box.getBoundingClientRect(); for (const [k, pg] of S.pages) { const b = pg.el.getBoundingClientRect(); if (!v || (b.bottom > v.top && b.top < v.bottom)) shapesFor(k); } } });
+    }).catch(err => { if (E === S) toast((err && err.message) || "Couldn't open this PDF for editing."); });
+  }
   function setOn(on){
     const S = session(); if (!S) return;
     if (!on && S.ed) commit();
@@ -125221,7 +125304,7 @@ function pdrAsk(pages, q, prev, max){
       try { getSelection().removeAllRanges(); } catch (e) {}
       const pop = dlg.querySelector(".pdr-pop"); if (pop) pop.remove();
       const f0 = fileOf(), big = (curRev(f0).size || 0) > 40e6 || ((R() || {}).doc || {}).numPages > 400;
-      if (!big) libDoc().then(v => { if (E !== S) return; if (v.doc.isEncrypted) { S.locked = true; bar(); return; } S.signed = pdeSigned(v.L, v.doc); probe(mine()); bar(); { const box = $("#pdrPages"), v = box && box.getBoundingClientRect(); for (const [k, pg] of S.pages) { const b = pg.el.getBoundingClientRect(); if (!v || (b.bottom > v.top && b.top < v.bottom)) shapesFor(k); } } }).catch(err => toast(err.message));
+      S.big = big; libReady(S);
       mine().forEach(e => { if (e.ff) fontReady(e.ff).then(() => repaint()); });
     }
     repaint(); bar();
@@ -125233,13 +125316,12 @@ function pdrAsk(pages, q, prev, max){
   // "pro": no limit; "open": this PDF (this version) used one; "left": it hasn't, and some are left; "": none left
   const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
   // the version a free claim is bound to: the one open in the reader, else the file's latest
-  // a PDF with a password (opened with one in the reader, or encrypted in its bytes): the editor can't change it
+  // can this PDF not be changed here? (for one that isn't open in the reader: when it takes a password)
   async function pdfLocked(fid){
     try {
-      const r = R(); if (r && r.fid === fid && r.pw) return true;
-      const id = revOf(fid); if (!id) return false;
-      const Lb = await loadLib(), b = await pdfBytesOf(id); if (!b) return false;
-      return !!(await Lb.PDFDocument.load(b, {ignoreEncryption: true, updateMetadata: false})).isEncrypted;
+      const r = R(); if (r && r.fid === fid && r.doc) return !(await mayChange(session(), "form"));
+      const id = revOf(fid), b = id && await pdfBytesOf(id); if (!b || !isLocked(b)) return false;
+      const un = await unlock(b, ""); return !un.form;
     } catch (e) { return false; }
   }
   const revOf = fid => { const r = R(), f = state.files[fid]; return (r && r.fid === fid && r.rev) || (f && f.revs && f.revs.length ? curRev(f).assetId : "") || ""; };
@@ -125255,6 +125337,7 @@ function pdrAsk(pages, q, prev, max){
   const EDIT_WHY = "Editing PDFs is part of Studyboard Pro: retype text, fill and sign forms, add pages, and the rest of the PDF tools. Reading and highlighting are free.";
   // picking a tool in Edit PDF (the row, More, or PDF Tools)
   function toolGo(S, id, el){
+    if (S.locked && id !== "text" && id !== "history") { if (S.more) { S.more = false; bar(); } mayChange(S).then(ok => { if (ok && E === S) toolGo(S, id, el); }); return; }
     if (S.ed) commit(); S.place = null; if (S.more) { S.more = false; bar(); }
     // a tool that opens a panel: back to Edit Text with nothing picked, and the tool shows as pressed while its panel is open
     if (PANEL_TOOLS.includes(id)) { S.sel = null; S.multi = null; S.picSel = null; S.lineOnly = false; S.tool = "text"; S.ptoolNext = {id, at: Date.now()}; repaint(); }
@@ -125279,13 +125362,13 @@ function pdrAsk(pages, q, prev, max){
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
-        // taken on the server; this PDF stays editable from then on. A PDF locked with a password can't be edited here, so it isn't
-        // offered (the term's free PDF would go on a file that can't be changed)
+        // taken on the server; this PDF stays editable from then on. One that's locked is unlocked first (the
+        // term's free PDF isn't spent on a file that can't be changed)
         const pg = r && r.fid === fid ? r.cur : 0, f = state.files[fid];
-        pdfLocked(fid).then(lk => { if (lk) { toast("This PDF is locked with a password, so it can't be edited here. Your free PDF for this term is still there for another one."); return; }
+        pdfLocked(fid).then(lk => { if (lk) { toast(r && r.fid === fid ? "This PDF stays as it is. Your free PDF for this term is still there." : "This PDF is locked with a password. Open it first, then tap Edit. Your free PDF for this term is still there."); return; }
         askBox({title: "Edit This PDF for Free?", text: `The free plan edits one PDF a term. Use it on ${f && f.name ? f.name : "this PDF"}? You can edit this one as much as you like, for good. Your next free PDF comes next term.`, yes: "Edit This PDF", alt: "See Pro", no: "Not Now"})
           .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY, rev: revOf(fid)}))
-          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); }) });
+          .then(ok => { if (!ok) return; passOn(); if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); }) });
         return true;
       }
     }
@@ -125308,6 +125391,8 @@ function pdrAsk(pages, q, prev, max){
       }
       case "pde-more": S.more = !S.more; bar(); if (S.more) setTimeout(() => { const m = [...dlg.querySelectorAll(".pde-menu .pde-mi")].find(x => x.offsetParent && !x.disabled); if (m) m.focus({preventScroll: true}); }, 20); break;
       case "pde-ptools": if (S.ed) commit(); if (S.more) { S.more = false; bar(); } ptoolsPanel(); break;
+      case "pde-unlock": mayChange(S); break;
+      case "pde-unlock-save": unlockSave(); break;
       case "pde-ptool": ptoolGo(id); break;
       case "pde-tool": toolGo(S, id, el); break;
       case "pde-size": { const e = selected(); if (e) restyle({fs: Math.max(2, Math.round((e.fs + (Number(id) || 1) * (e.fs >= 20 ? 2 : 0.5)) * 10) / 10)}); break; }
@@ -125461,8 +125546,9 @@ function pdrAsk(pages, q, prev, max){
   function downloadPanel(pwMode){
     const marks = hasMarks(), anyForm = mine().some(e => e.k === "f") || [...E.pages.values()].some(pg => E.anns.has(pg.page));
     const pref = lsGet("studyboard:pdeDl") || {};
-    panel(`${pwMode ? panelHead("Password-Protected Copy", "A copy that asks for a password before it opens. Your file in Studyboard stays without one.") : panelHead("Download PDF", "A copy for sending, printing or turning in. Your file in Studyboard stays as it is.")}
+    panel(`${pwMode ? panelHead("Password-Protected Copy", "A copy that asks for a password before it opens. Your file in Studyboard stays as it is.") : panelHead("Download PDF", "A copy for sending, printing or turning in. Your file in Studyboard stays as it is.")}
       <div class="pde-pb">
+        <div id="pdeDlLock"></div>
         ${marks ? `<label class="pde-chk"><input type="checkbox" id="pdeDlMarks"${pref.marks !== false ? " checked" : ""}> Include my highlights, comments and handwriting <span class="mini">(as standard PDF comments any PDF app shows)</span></label>` : ""}
         <label class="pde-chk"><input type="checkbox" id="pdeDlFlat"${pref.flat ? " checked" : ""}> Lock it: form answers and markup become part of the page${anyForm ? "" : " <span class=\"mini\">(nobody can change or remove them)</span>"}</label>
         <label class="f"><span class="lh">File size</span><select id="pdeDlSize"><option value="0">As it is</option><option value="150"${pref.size === 150 ? " selected" : ""}>Smaller (pictures at 150 dpi)</option><option value="100"${pref.size === 100 ? " selected" : ""}>Smallest (pictures at 100 dpi)</option></select></label>
@@ -125470,10 +125556,23 @@ function pdrAsk(pages, q, prev, max){
         <label class="pde-chk" hidden><input type="checkbox" id="pdeDlPw"${pwMode ? " checked" : ""}> Protect it with a password</label>
         <div class="pde-pwbox" id="pdeDlPwBox"${pwMode ? "" : " hidden"}><div class="pde-row2"><label class="f"><span class="lh">Password</span><input type="password" id="pdeDlPw1" autocomplete="new-password" maxlength="64"></label><label class="f"><span class="lh">Type it again</span><input type="password" id="pdeDlPw2" autocomplete="new-password" maxlength="64"></label></div>
           <label class="pde-chk"><input type="checkbox" id="pdeDlPrint" checked> Allow printing</label><label class="pde-chk"><input type="checkbox" id="pdeDlCopy"> Allow copying text</label>
-          <p class="mini" style="margin:0">Anyone opening it needs the password (AES-256). Studyboard doesn't keep it, so remember it. Your copy in Studyboard stays without a password.</p></div>
+          <p class="mini" style="margin:0">Anyone opening it needs the password (AES-256). Studyboard doesn't keep it, so remember it.</p></div>
         <p class="mini bad" id="pdeDlMsg" aria-live="polite"></p>
       </div>
       <div class="pde-pf"><span class="spacer"></span><button type="button" class="btn" data-act="pde-panel-close">Cancel</button><button type="button" class="btn primary" data-act="pde-dl-go">${ico(IC.down)}Download</button></div>`, "fonts");
+    // a locked PDF: what its copy keeps
+    lockOf(E).then(un => {
+      const b = $("#pdeDlLock"), k = lockKind(un); if (!b || !k) return;
+      const off = pwMode && (k === "pw" || k === "limits") ? `<p class="mini" style="margin:0 0 6px">This PDF already has ${k === "pw" ? "a password" : "limits its owner set"}. The copy gets the one you type here instead.</p><button type="button" class="btn small" data-act="pde-unlock-save">${k === "pw" ? "Save a Version Without a Password" : "Save a Version Without Limits"}</button>` : "";
+      b.innerHTML = off || (k === "must" ? `<p class="mini" style="margin:0">Its owner's limits${un.open && !pwMode ? " and its password" : ""} stay on the copy.</p>` : `<label class="pde-chk"><input type="checkbox" id="pdeDlKeep" checked> ${k === "pw" ? "Keep its password" : "Keep its owner's limits"}</label>`);
+    }, () => {});
+  }
+  // a version of a locked PDF without its lock (only for whoever has the password that allows it)
+  async function unlockSave(){
+    const S = E; if (!S || busy || !(await mayChange(S)) || !(await signedOk()) || E !== S) return;
+    busy = true;
+    try { closePanel(); toast("Saving…"); await storeVersion(await fileBytes(), {S, lock: "off", label: "saved without its password", fallbackName: editedName(shownName(fileOf()))}); }
+    catch (err) { toast((err && err.message) || "Couldn't save it. Try again."); } finally { busy = false; if (E) bar(); }
   }
   // the browser re-saves a picture from the PDF smaller (a JPEG, at most maxPx across)
   async function recode(x){
@@ -125494,6 +125593,8 @@ function pdrAsk(pages, q, prev, max){
     const marks = !!($("#pdeDlMarks") && $("#pdeDlMarks").checked), flat = !!($("#pdeDlFlat") && $("#pdeDlFlat").checked), size = Number(($("#pdeDlSize") || {}).value) || 0;
     const pw = $("#pdeDlPw") && $("#pdeDlPw").checked ? {pw: $("#pdeDlPw1").value, print: $("#pdeDlPrint").checked, copy: $("#pdeDlCopy").checked} : null;
     if (pw && (pw.pw.length < 4 || pw.pw !== $("#pdeDlPw2").value)) { $("#pdeDlMsg").textContent = pw.pw.length < 4 ? "Use a password of 4 characters or more." : "The two passwords don't match."; const x = $(pw.pw.length < 4 ? "#pdeDlPw1" : "#pdeDlPw2"), m = $("#pdeDlMsg"); x.focus({preventScroll: true}); x.select(); if (m.scrollIntoView) m.scrollIntoView({block: "nearest"}); return; }
+    const S = E, keep = $("#pdeDlKeep") ? $("#pdeDlKeep").checked : null, need = flat || size ? "edit" : needOf(mine(), marks);
+    if (!(await mayChange(S, need)) || E !== S) return;
     // (a PDF without markup has no box for it, so what you chose last time stays)
     lsSet("studyboard:pdeDl", Object.assign({}, lsGet("studyboard:pdeDl"), {flat, size}, $("#pdeDlMarks") ? {marks} : {}));
     closePanel();
@@ -125502,10 +125603,12 @@ function pdrAsk(pages, q, prev, max){
     const f = fileOf();
     try {
       toast(size ? "Making the PDF smaller…" : "Making the PDF…");
-      const L = await loadLib(), bytes = await P.readerBytes(), list = mine();
+      const L = await loadLib(), bytes = await fileBytes(need), list = mine(), un = S.un, lk = lockKind(un);
       const opts = await bakeOpts(list, marks); opts.flatten = flat; if (size) { opts.compress = size; opts.recode = recode; }
       const r = await pdeBake(L, bytes, list.map(e => Object.assign({}, e)), opts);
-      if (pw) r.bytes = await protect(r.bytes, pw);
+      if (lk === "must") r.bytes = await relock(r.bytes, pw ? Object.assign({}, un, {open: pw.pw, may: Object.assign({}, un.may, {print: un.may.print && pw.print !== false, copy: un.may.copy && pw.copy !== false})}) : un);
+      else if (pw) r.bytes = await protect(r.bytes, pw);
+      else if (lk && keep !== false) r.bytes = await relock(r.bytes, un);
       await deliver(r.bytes, editedName(shownName(f)));
       const c = r.report.compress, mb = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
       const note = [size ? (c && c.done ? `${mb(bytes.length)} became ${mb(r.bytes.length)}` : "its pictures were already small, so the size barely changed") : "", missingNote(r.report)].filter(Boolean).join("; ");
@@ -125621,7 +125724,8 @@ function pdrAsk(pages, q, prev, max){
     const pages = which === "all" ? Array.from({length: r.doc.numPages}, (_, i) => i + 1) : which === "none" ? E.ocrNone : [r.cur || 1];
     if (!pages.length) return;
     const msg = $("#pdeOcrMsg"), go = dlg.querySelector('[data-act="pde-ocr-go"]'); if (go) go.disabled = true;
-    const S = E, f0 = fileOf(), fallbackName = editedName(shownName(f0)); let saving = false;
+    const S = E, f0 = fileOf(), fallbackName = editedName(shownName(f0)); let saving = false, lock = "off";
+    if (!(await mayChange(S)) || !(lock = await lockAsk(S)) || E !== S) { if (go) go.disabled = false; return; }
     try {
       if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading ${pages.length === 1 ? `page ${pages[0]}` : `${pages.length} pages`}…`;
       const read = await ocrRead(r.doc, pages, (d, t) => { if (msg && d < t) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading pages (${d} of ${t} done)…`; });
@@ -125632,7 +125736,7 @@ function pdrAsk(pages, q, prev, max){
       const done = await ocrApply(await baseBytes(false), read);
       if (!done.n) { if (msg) msg.textContent = "No text was found on " + (pages.length === 1 ? "that page." : "those pages."); if (go) go.disabled = false; return; }
       closePanel();
-      await storeVersion(done.bytes, {label: `text recognized on ${pages.length} page${pages.length === 1 ? "" : "s"}`, S, fallbackName});
+      await storeVersion(done.bytes, {label: `text recognized on ${pages.length} page${pages.length === 1 ? "" : "s"}`, S, fallbackName, lock});
     } catch (err) {
       if (msg) msg.textContent = (err && err.message) || "Couldn't read the text. Try again."; if (go) go.disabled = false;
     }
@@ -126445,7 +126549,7 @@ function pdrAsk(pages, q, prev, max){
   }
   async function ocrApply(bytes, read){
     const L = await loadLib(), doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
-    if (doc.isEncrypted) throw new Error("This PDF is locked (encrypted), so it can't be changed here.");
+    if (doc.isEncrypted) throw new Error("This PDF is locked, so it can't be changed without its password.");
     const font = await doc.embedFont(L.StandardFonts.Helvetica), need = pdeNeeds(read.flatMap(x => x.lines || [])), more = {}; let n = 0;
     // (a page in Polish, Greek or Russian: its letters too, so it can be searched for them)
     // (when they can't be loaded, the rest is still saved: reading the pages can take minutes)
@@ -126509,7 +126613,8 @@ function pdrAsk(pages, q, prev, max){
     const head = $("#pdeTiHead").checked, num = $("#pdeTiNum").checked, flat = $("#pdeTiFlat").checked, marks = !!($("#pdeTiMarks") && $("#pdeTiMarks").checked), mb = Number($("#pdeTiMb").value) || 0;
     if (go) go.disabled = true; if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Making it…`;
     try {
-      const L = await loadLib(), bytes = await P.readerBytes(), m = me();
+      if (!(await mayChange(E, head || num || flat ? "edit" : needOf(mine(), marks)))) { if (msg) msg.textContent = ""; return; }
+      const L = await loadLib(), bytes = await fileBytes(head || num || flat ? "edit" : needOf(mine(), marks)), m = me();
       let list = mine().map(e => Object.assign({}, e));
       if (head || num) { const h0 = list.find(e => e.k === "h"); list = list.filter(e => e.k !== "h"); list.push(Object.assign({id: uid(), a: E.rev, p: 1, k: "h", pos: "tr", fmt: "pnn", fs: 10}, h0 || {}, head ? {text: [m.name, classOf(), todayText()].filter(Boolean).join(" · ")} : {}, num ? {num: (h0 && h0.num && h0.num !== "none") ? h0.num : "bc"} : {})); }
       const opts = await bakeOpts(list, marks); opts.flatten = flat;
@@ -127158,6 +127263,7 @@ html[data-mo-static] .pde-bar.pde-in,html[data-mo-static] .pde-menu.pde-pop,html
 .pde-tocedit input[type=text]{flex:1;min-width:8em;padding:4px 6px}
 .pde-pwbox{display:grid;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .pde-pwbox[hidden]{display:none}
+#pdeDlLock:empty{display:none}
 .mini.bad{color:var(--late,#c0262d)}
 .pde-on[data-pde-tool="stamp"] .pde-layer,.pde-on[data-pde-tool="link"] .pde-layer,.pde-on[data-pde-tool="field"] .pde-layer{cursor:crosshair;touch-action:none}
 .pde-more-wrap{position:relative;display:inline-flex}
@@ -128019,7 +128125,7 @@ function reviewMemoryStore(){
       catch (err) {
         if (!(err && err.name === "PasswordException")) throw new Error("Couldn't read that PDF. It may be damaged.");
         if (tries >= 3) throw new Error("That password didn't work. Check it and try again.");
-        pw = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to convert it.", input: {label: "Password", max: 128}, yes: "Open", no: "Cancel"}); if (pw == null || !pw) return null;
+        pw = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to convert it.", input: {label: "Password", type: "password", max: 128}, yes: "Open", no: "Cancel"}); if (pw == null || !pw) return null;
       }
     }
   }

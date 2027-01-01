@@ -3814,19 +3814,21 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         R.doc = doc; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn(); if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit(); return;
       }
       await loadPdfJs();
-      let doc = null, pw = "";
-      // a PDF with a password asks for it (up to three tries); the password isn't kept
+      // (one the editor has just saved, or opens again, with what was typed for it a moment ago)
+      const pass = P.pdfPass && P.pdfPass.id === rev.assetId ? P.pdfPass : null; P.pdfPass = null;
+      let doc = null, pw = pass ? pass.pw : "";
+      // a PDF with a password asks for it (up to three tries); the password is forgotten when the reader closes
       for (let tries = 0; !doc; tries++) {
         try { doc = await window.pdfjsLib.getDocument(Object.assign({data: bytes.slice()}, PDF_OPTS, bytes.length < 40e6 ? {fontExtraProperties: true} : {}, pw ? {password: pw} : {})).promise; }   // (the fonts' names, bold and italic, which the editor goes by: a little more memory, so not for a huge file)
         catch (err) {
           if (!(err && err.name === "PasswordException") || tries >= 3 || R !== my) throw err;
-          const v = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to open it.", input: {label: "Password", max: 128}, yes: "Open", no: "Cancel"});
+          const v = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to open it.", input: {label: "Password", type: "password", max: 128}, yes: "Open", no: "Cancel"});
           if (v == null) { if (R === my) { const box = $("#pdrPages"); if (box) box.innerHTML = `<p class="pdr-wait">This PDF needs its password to open.</p>`; } return; }
           pw = v;
         }
       }
       if (R !== my) { try { doc.destroy(); } catch (e) {} return; }
-      R.doc = doc; R.pw = !!pw; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn();
+      R.doc = doc; R.pw = pw; R.owner = (pass && pass.owner) || ""; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn();
       if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit();
     } catch (e) {
       if (R !== my) return;
