@@ -522,7 +522,7 @@ function normPdfEdits(list, max, maxF){
       { const ind = fin(e.ind, -2000, 2000); if (ind) x.ind = ind; }   // the first line's indent (less than 0: it hangs out to the left)
       // words in other faces (italics, bold): runs of [letters, style] over the text, and where a piece of each style is on the page
       if (Array.isArray(e.runs) && Array.isArray(e.sty) && e.sty.length > 1 && e.sty.length <= 8) {
-        const sty = e.sty.map(st => { const so = st && pt(st.o), w = st && fin(st.w, 0, 1e5), y0 = st && fin(st.y0, -1e4, 1e4), y1 = st && fin(st.y1, -1e4, 1e4); return ok2(so) && w != null && y0 != null && y1 != null && y1 > y0 ? Object.assign({f: ["h", "t", "c"].includes(st.f) ? st.f : "h", b: st.b ? 1 : 0, i: st.i ? 1 : 0, o: so, w, y0, y1}, typeof st.cf === "string" && /^[\w ",'-]{1,200}$/.test(st.cf) ? {cf: st.cf} : {}) : null; });
+        const sty = e.sty.map(st => { const so = st && pt(st.o), w = st && fin(st.w, 0, 1e5), y0 = st && fin(st.y0, -1e4, 1e4), y1 = st && fin(st.y1, -1e4, 1e4); return ok2(so) && w != null && y0 != null && y1 != null && y1 > y0 ? Object.assign({f: ["h", "t", "c"].includes(st.f) ? st.f : "h", b: st.b ? 1 : 0, i: st.i ? 1 : 0, o: so, w, y0, y1}, typeof st.cf === "string" && /^[\w ",'-]{1,200}$/.test(st.cf) ? {cf: st.cf} : {}, st.add ? {add: 1} : {}) : null; });
         const runs = e.runs.slice(0, 2000).map(r => Array.isArray(r) && r[0] > 0 && r[0] <= 8000 && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[1] >= 0 && r[1] < sty.length ? [r[0], r[1]] : null);
         if (sty.every(Boolean) && runs.length && runs.every(Boolean)) { x.runs = runs; x.sty = sty; }
       }

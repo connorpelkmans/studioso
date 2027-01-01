@@ -116,6 +116,20 @@ const ESSAY = `<html><body style="margin:96px;font-family:'Times New Roman',Time
     ed = (await edits())[0];
     ok(ed.fs === fit.fs && ed.keep !== false && /never closes\.$/.test(ed.t), "and it's saved that way");
 
+    /* Bold for the words that are selected, in a paragraph with italics of its own */
+    await clickWord("measures distance"); await page.waitForTimeout(300); await selectInEditor("whole book"); await page.click('.pde-fmt [data-act="pde-b"]'); await page.waitForTimeout(500);
+    const wordsIn = k => page.evaluate(k => { const e = window.__sbProStudy.pde().ed.e, o = []; let q = 0; for (const [n, st] of e.runs || []) { if (e.sty[st][k]) o.push(e.t.slice(q, q + n).trim()); q += n; } return {w: o.join("|"), keep: e.keep, sel: String(getSelection())}; }, k);
+    let bw = await wordsIn("b"); const iw = await wordsIn("i");
+    ok(bw.w === "whole book" && bw.sel === "whole book" && bw.keep !== false && iw.w === "The Great Gatsby", "only they turn bold, they stay selected, and the title stays italic: " + JSON.stringify([bw, iw]));
+    ok(await page.getAttribute('.pde-fmt [data-act="pde-b"]', "aria-pressed") === "true" && /similar one for the words you restyled/.test(await msg()), "the B is lit for them, and the bar says which font they're in: " + await msg());
+    await selectInEditor("first chapter"); await page.keyboard.press("Control+i"); await page.waitForTimeout(400); ok((await wordsIn("i")).w === "The Great Gatsby|first chapter" && await page.evaluate(() => window.__sbProStudy.pde().ed.e.sty.length) === 3, "Ctrl+I does the same, in the PDF's own italics");
+    await selectInEditor("first chapter"); await page.keyboard.press("Control+i"); await page.waitForTimeout(300); ok((await wordsIn("i")).w === "The Great Gatsby", "and again puts them back");
+    await page.keyboard.press("Control+Enter"); await page.waitForTimeout(500);
+    // all of it: bold over its italics, and Original Font brings back the PDF's own look
+    await page.keyboard.press("Control+b"); await page.waitForTimeout(500); ed = (await edits())[0]; ok(ed.b === 1 && ed.sty.every(x => x.b) && ed.sty.some(x => x.i) && itOf({t: ed.t, runs: ed.runs.map(([n, st]) => [n, ed.sty[st].i])}) === "The Great Gatsby", "with nothing selected the whole paragraph turns bold, its title still italic too");
+    await page.selectOption("#pdeFam", "o"); await page.waitForTimeout(900); ed = (await edits())[0]; ok(ed.keep !== false && !ed.b && ed.sty.some(x => x.i) && ed.runs, "Original Font puts it back in the PDF's fonts: " + JSON.stringify({b: ed.b, sty: ed.sty.map(x => [x.b, x.i])}));
+    await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+
     /* The hanging entry, and a centred title, are told apart */
     await clickWord("Reprinted"); s = await S();
     const hang = await page.evaluate(() => { const e = window.__sbProStudy.pde().ed.e; return {k: e.k, ind: e.ind}; });
@@ -145,6 +159,7 @@ const ESSAY = `<html><body style="margin:96px;font-family:'Times New Roman',Time
     ok(/plain emblem of optimism and of the future that Gatsby wants/.test(info.text.replace(/\s+/g, " ")) && !/simple symbol/.test(info.text), "the saved PDF has the new words");
     ok(/never closes\./.test(info.text) && info.below === 0, "the longer paragraph ends above the one after it: " + info.below);
     ok(info.x2 > 0 && info.x1 - info.x2 > 25, "its first line is still indented: " + JSON.stringify([info.x1, info.x2]));
+    { const {PDFDocument} = require("pdf-lib"), d = await PDFDocument.load(out), names = JSON.stringify(d.context.enumerateIndirectObjects().map(([, o]) => String(o)).filter(x => /BaseFont/.test(x))); ok(/Times-Bold/.test(names), "the words made bold are in a bold font there"); }
     ok(info.plain && info.ital && info.plain !== info.ital, "and its title is still in the italic font: " + JSON.stringify([info.plain, info.ital, info.first]));
 
     /* Text View: each paragraph in one piece */

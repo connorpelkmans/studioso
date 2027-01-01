@@ -4,7 +4,7 @@ const assert = require("assert"), path = require("path");
 const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
-const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind, pdeStripPage, pdeSweep");
+const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeRunsFace, pdeFaceIs, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind, pdeStripPage, pdeSweep");
 const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace, pdeTextOf, pdeFontkit, pdeNeeds, pdeCantDraw, PDE_LETTERS, PDE_SIGNS, pdeKit, pdeSweep");
 const E2 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeParaAt");
 const E3 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeStream, pdeFindIn");
@@ -155,6 +155,15 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     ok(JSON.stringify(E.pdeRunsMap(runs, t, t.replace("light", "green light"))) === JSON.stringify([[3, 0], [16, 1], [17, 0]]), "typing in the plain part keeps the italics where they were");
     ok(JSON.stringify(E.pdeRunsMap(runs, t, t.replace("Great", "Grand"))) === JSON.stringify(runs), "typing over italic words keeps them italic");
     ok(E.pdeRunsMap(runs, t, "In the light") === undefined && E.pdeRunsMap(null, "a", "b") === undefined, "and a paragraph left with one face has no runs"); }
+  // bold or italic for some of a paragraph's words
+  { const ln = {o: [72, 700], w: 300, y0: -2, y1: 9}, p = {k: "p", t: "one two three four", f: "t", b: 0, i: 0, fs: 12, lines: [ln]}, on = (e, r) => Object.assign({}, e, r);
+    const a = on(p, E.pdeRunsFace(p, 4, 13, "b", true));
+    ok(JSON.stringify(a.runs) === "[[4,0],[9,1],[5,0]]" && a.sty.length === 2 && a.sty[1].b === 1 && a.sty[1].add === 1 && !a.sty[0].add, "two words made bold: a style of their own, the rest as it was: " + JSON.stringify(a.runs));
+    ok(E.pdeFaceIs(a, 4, 13, "b") && E.pdeFaceIs(a, 4, 14, "b") && !E.pdeFaceIs(a, 0, 13, "b") && !E.pdeFaceIs(a, 4, 13, "i"), "and they're known to be bold (a space beside them aside)");
+    const b = on(a, E.pdeRunsFace(a, 8, 18, "i", true)); ok(b.sty.length === 4 && b.sty.some(x => x.b && x.i) && b.sty.some(x => !x.b && x.i), "italics over some of them: bold italic where both are");
+    const c = E.pdeRunsFace(a, 4, 13, "b", false); ok(c.runs === undefined && c.sty === undefined, "made plain again, the paragraph is in one style");
+    const q = {k: "p", t: "In Gatsby, the light", f: "t", b: 0, i: 0, fs: 12, lines: [ln], runs: [[3, 0], [6, 1], [11, 0]], sty: [Object.assign({f: "t", b: 0, i: 0}, ln), Object.assign({f: "t", b: 0, i: 1}, ln)]};
+    const r = E.pdeRunsFace(q, 15, 20, "i", true); ok(r.sty.length === 2 && JSON.stringify(r.runs) === "[[3,0],[6,1],[6,0],[5,1]]", "a style the paragraph already has is used for it, so the PDF's own italics are"); }
   ok(E.pdeRealSpaces("Attention Is All", "Attention~Is~All") === "Attention Is All" && E.pdeRealSpaces("Sum mer", "Summer") === "Summer", "words set apart by position (no space letter, as LaTeX does) keep their spaces");
   ok(E.pdeFamOf("ABCDEF+CMR10") === "t" && E.pdeFamOf("NimbusRomNo9L-Regu") === "t" && E.pdeFamOf("CMTT10") === "c" && E.pdeFamOf("Helvetica") === "h" && E.pdeFamOf("Arial-BoldMT") === "h", "TeX and common font names are told apart as serif, sans or mono");
   const fs = t => ({"OS/2": {fsType: Object.assign({noEmbedding: false, viewOnly: false, editable: false, noSubsetting: false, bitmapOnly: false}, t)}});
