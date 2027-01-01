@@ -100,7 +100,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.click('[data-act="pde-more"]');
     ok(await page.locator(".pde-menu .pde-mi[data-act=pde-tool]").count() + await page.locator(".pde-tools > .pde-tool[data-fit]").count() === 6, "the row and More have the six editing tools: Quick Fill, Find, Pages, Recognize Text, History and Equation");
     await page.click('.pde-menu [data-act="pde-ptools"]'); await page.waitForSelector(".pde-ptlist");
-    ok((await page.locator(".pde-ptlist .pde-ptl").allInnerTexts()).map(t => t.split("\n")[0]).join() === "Header and Page Numbers,Stamp,Watermark,Make Fillable,Links,Bookmarks,Redact,Password,Compare Versions,Pull Out a Reading,Convert", "the file tools are under More, then PDF Tools");
+    ok((await page.locator(".pde-ptlist .pde-ptl").allInnerTexts()).map(t => t.split("\n")[0]).join() === "Header and Page Numbers,Pages,Recognize Text,Stamp,Watermark,Make Fillable,Links,Bookmarks,Redact,Password,Compare Versions,Pull Out a Reading,Convert", "the file tools are under More, then PDF Tools");
     await page.keyboard.press("Escape");
     await tool("fields"); await page.waitForFunction(() => /Found|No blank/.test((document.getElementById("pdeFdMsg") || {}).textContent || ""), null, {timeout: 15000});
     const names = await page.$$eval("[data-fdn]", l => l.map(x => x.value));
@@ -144,7 +144,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     /* Watermark */
     await tool("watermark"); await page.waitForSelector("#pdeWmText");
     ok(!(await edits()).some(e => e.k === "m") && await page.locator(".pde-wm").count() >= 1, "a watermark previews on the page as soon as it's opened, but isn't added yet");
-    await page.click('.pde-pf [data-act="pde-panel-close"]'); await page.waitForTimeout(200);
+    await page.click('.pde-ph [data-act="pde-panel-close"]'); await page.waitForTimeout(200);
     ok(!(await edits()).some(e => e.k === "m") && await page.locator(".pde-wm").count() === 0, "Cancel takes the preview away and adds nothing");
     await tool("watermark"); await page.waitForSelector("#pdeWmText");
     await page.fill("#pdeWmText", "SAMPLE"); await page.waitForTimeout(400);

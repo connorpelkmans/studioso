@@ -8,6 +8,7 @@ const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, p
 const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace, pdeTextOf, pdeFontkit, pdeNeeds, pdeCantDraw, PDE_LETTERS, PDE_SIGNS, pdeKit, pdeSweep");
 const E2 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeParaAt");
 const E3 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeStream, pdeFindIn");
+const E4 = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeTocRows, pdeTocTree, pdeOutline, pdeCompareText");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens, pdtReadDocx");
 const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
@@ -395,7 +396,7 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     {id: "o1", k: "o", p: 1, items: [{t: "A", p: 2, kids: [{t: "B", p: 3, kids: [{t: "C"}]}]}, {t: ""}]}], 200);
   ok(keptB4.map(e => e.id).join() === "x1,k1,l2,l3,q1,m2,o1", "new kinds are checked: a bad picture number, a script link and an empty watermark are dropped: " + keptB4.map(e => e.id).join());
   const qB1 = keptB4.find(e => e.id === "q1"), mB2 = keptB4.find(e => e.id === "m2"), oB1 = keptB4.find(e => e.id === "o1");
-  ok(qB1.ft === "text" && qB1.name === "Field" && mB2.op === 0.6 && oB1.items.length === 1 && !oB1.items[0].kids[0].kids, "field kinds, watermark strength and two levels of contents are kept in bounds");
+  ok(qB1.ft === "text" && qB1.name === "Field" && mB2.op === 0.6 && oB1.items.length === 1 && oB1.items[0].kids[0].kids[0].t === "C", "field kinds and watermark strength are kept in bounds, and contents at every level");
 
   /* A heading drawn as two runs a little apart (PDF.js reads "Summe r"): the line is edited with the PDF's own letters and spaces */
   const cS = "BT /F2 16 Tf 140 720 Td (BIOS 230 Ecology and Evolution, Summe) Tj ET BT /F2 16 Tf " + (140 + L.StandardFontEmbedder.for(L.StandardFonts.TimesRoman).widthOfTextAtSize("BIOS 230 Ecology and Evolution, Summe", 16) + 2.2) + " 720 Td (r 2026) Tj ET";
@@ -604,6 +605,9 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     const split = t0.replace("72 500 m 372 500 l S", line(72, 500, 222, 500) + "\n" + line(222, 500, 372, 500)).replace("72 470 m 372 470 l S", line(72, 470, 222, 470) + "\n" + line(222, 470, 372, 470)).replace("72 440 m 372 440 l S", line(72, 440, 222, 440) + "\n" + line(222, 440, 372, 440));
     const it = (str, x, y) => ({str, o: [x, y], w: str.length * 6, fs: 12, r: 0}), got = ES.pdeDetectFields(Buffer.from(split, "latin1"), [it("Sign", 78, 480), it("Value", 228, 480), it("Pulse", 78, 450)]);
     ok(got.length === 2 && got[0].x === 222 && got[0].y === 441 && got[1].y === 301, "no field above a table, one in its empty cell, one on a blank line: " + JSON.stringify(got.map(f => [f.x, f.y])));
+    // answer lines closer together than a field is tall: each one still gets its field, up to the line above
+    const close = ES.pdeDetectFields(Buffer.from([628, 612, 596, 580].map(y => line(72, y, 540, y)).join("\n"), "latin1"), [it("1. Where does it take place?", 72, 650)]);
+    ok(close.length === 4 && close.every(f => f.h >= 12) && close.every((f, i) => !i || f.y + f.h < close[i - 1].y), "four lines 16 points apart are four fields that don't touch: " + JSON.stringify(close.map(f => [f.y, f.h])));
   }
   {
     // a font whose letters are numbered in turn (LibreOffice): code 32 is its "I", not a space, so justifying doesn't pull "It" apart
@@ -658,6 +662,28 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     ok(F(pg, "at", {ww: 1}).length === 2 && F(pg, "no", {ww: 1}).length === 0 && F(pg, "no").length === 2, "whole words only");
     ok(F(pg, "(est. 1990)").length === 1 && F(pg, ".*").length === 0 && F(pg, "  ").length === 0 && F(pg, "Students", {mc: 1}).length === 1 && F(pg, "students", {mc: 1}).length === 0, "signs are only signs; spaces alone find nothing; Match case");
     ok(E3.pdeStream([it("Total", 72, 700, 30), it("$40", 400, 700, 20)]).t === "Total $40", "words far apart on a line have a space between them");
+  }
+  /* Bookmarks: every level, where on the page, links and looks; page numbers from any number; what changed between versions */
+  {
+    const d = await L.PDFDocument.create(); for (let k = 0; k < 4; k++) d.addPage([612, 792]);
+    const rows = [{t: "Part One", p: 1, lv: 0, b: 1, c: [200, 0, 0], open: 1}, {t: "Chapter 1", p: 2, lv: 1, d: ["XYZ", 72, 500, null]}, {t: "1.1 Aims", p: 2, lv: 2}, {t: "Deep", p: 3, lv: 3}, {t: "Sources", p: 0, lv: 0}, {t: "Web", p: 0, lv: 0, u: "https://a.b/c(d)"}];
+    const tree = E4.pdeTocTree(rows); assert.deepStrictEqual(E4.pdeTocRows(tree), rows); ok(true, "contents as rows and back again, unchanged");
+    const kept = norm([{id: "o9", k: "o", p: 1, items: tree}], 10)[0].items; E4.pdeOutline(L, d, kept); const o = await (await pdfjs.getDocument({data: await d.save(), verbosity: 0}).promise).getOutline();
+    const deep = o[0].items[0].items[0].items[0]; ok(o.length === 3 && deep.title === "Deep" && o[0].bold && o[0].color[0] === 200 && o[0].count > 0, "four levels are saved, with bold, color and which are open");
+    ok(o[0].items[0].dest[1].name === "XYZ" && o[0].items[0].dest[3] === 500 && o[1].dest === null && o[2].url === "https://a.b/c%28d%29", "and where on the page they go, one that goes nowhere, and a web address: " + o[2].url);
+    const h = {text: "", num: "br", fmt: "pnn", start: 0}; ok(ES.pdeHeadLines(h, 2, 5)[0].text === "Page 1 of 4" && ES.pdeHeadLines({num: "br", fmt: "n"}, 2, 5)[0].text === "2" && norm([{id: "h9", k: "h", p: 1, num: "br", fmt: "n", start: 12}], 10)[0].start === 12, "page numbers can start at another number");
+    const lines = t => t.match(/.{1,60}(\s|$)/g).map(x => x.trim()), text = "The river moved through the city by a system nobody had designed. Wages had risen that year, and the mills ran at night. Nobody in the town spoke of it until spring, when the first letters came. They were short and plain, and each asked for the same thing.".split(" ");
+    const pages = (w, per, head) => { const out = []; for (let k = 0; k < w.length; k += per) out.push([`${head} ${out.length + 1}`, ...lines(w.slice(k, k + per).join(" "))]); return out; }, show = H => JSON.stringify(H.map(x => [x.n, x.na, x.old.join(" "), x.nw.join(" "), x.page || "", !!x.head]));
+    const v1 = pages(text, 12, "Garcia"), w2 = text.slice(); w2.splice(11, 1, "planned", "at", "all."); const c1 = E4.pdeCompareText(v1, pages(w2, 12, "Garcia"));
+    ok(c1.length === 1 && c1[0].old.join(" ") === "designed." && c1[0].nw.join(" ") === "planned at all.", "words that only moved to the next page aren't changes: " + show(c1));
+    const c2 = E4.pdeCompareText(v1, [v1[0], ["Garcia 2", "A whole new page about something else entirely, added here."], ...v1.slice(1)]); ok(c2.length === 1 && c2[0].page === "+" && c2[0].pages.join() === "2", "a page added is one change: " + show(c2));
+    const c3 = E4.pdeCompareText(v1, [v1[0], ...v1.slice(2)]); ok(c3.length === 1 && c3[0].page === "-" && c3[0].pages.join() === "2", "and a page taken out: " + show(c3));
+    const c4 = E4.pdeCompareText(v1, pages(text, 12, "Maria Garcia")); ok(c4.length === 1 && c4[0].head && c4[0].old.join(" ") === "Garcia 1" && c4[0].nw.join(" ") === "Maria Garcia 1", "a changed header is said once: " + show(c4));
+    ok(E4.pdeCompareText(v1, v1).length === 0 && E4.pdeCompareText([[]], [[]]).length === 0, "the same text has no changes");
+    const big = Array.from({length: 40000}, (_, k) => "w" + (k * 7919 % 9973)), bp = w => { const o = []; for (let k = 0; k < w.length; k += 400) o.push([w.slice(k, k + 400).join(" ")]); return o; }, t0 = Date.now(), big2 = big.slice(); for (let k = 50; k < 40000; k += 400) big2.splice(k, 1, "x" + k, "y"); const c5 = E4.pdeCompareText(bp(big), bp(big2)), ms = Date.now() - t0;
+    ok(c5.length === 100 && ms < 4000, `${c5.length} changes in a 100-page paper are found, in ${ms} ms`);
+    const same3 = one => [1, 2, 3].map(p => Array.from({length: 6}, (_, i) => p === 1 && !i && one || `The big river is on line ${i + 1} of page ${p}.`)), c6 = E4.pdeCompareText(same3(), same3("The $& costs $5 on line 1 of page 1."));
+    ok(c6.length === 1 && c6[0].old.join(" ") === "big river is" && c6[0].nw.join(" ") === "$& costs $5", "one page's first line changed, on pages whose lines are all alike, is one change with both sides: " + JSON.stringify(c6.map(c => [c.old.join(" "), c.nw.join(" ")])));
   }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error("FAIL:", e && e.stack || e); process.exit(1); });

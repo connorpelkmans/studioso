@@ -164,7 +164,7 @@ function restricted(ttf){
       const bad = restricted(fs.readFileSync(dejavu));
       const r1 = page.evaluate(b => window.__sbProStudy.pdeFonts.add(new Uint8Array(b)), [...bad]);
       await page.waitForSelector("#askDlg[open]");
-      ok(/licence doesn't allow putting it in a PDF/.test(await page.locator("#askDlg").textContent()), "a font whose licence forbids embedding is refused, and the editor says why");
+      ok(/license doesn't allow putting it in a PDF/.test(await page.locator("#askDlg").textContent()), "a font whose licence forbids embedding is refused, and the editor says why");
       await page.click("#askYes"); ok(await r1 === null, "and it isn't added");
       await page.click('.pde-tool[data-id="add"]');
       const lab = await wordAt("Signature:");

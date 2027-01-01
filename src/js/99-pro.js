@@ -4070,6 +4070,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (cur) { const l = cur.offsetLeft - (st.clientWidth - cur.offsetWidth) / 2; st.scrollTo({left: Math.max(0, l), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
   }
   // How far across the first page its text reaches (in its own units), when it leaves real margins; worked out once a file
+  // from where to where a page has anything on it (lines to write on, pictures, boxes), from a small drawing of it, or null when that's nearly its
+  // whole width (a colored page, a border): then the words alone say how wide to open it
+  async function inkSpan(pg, vp){
+    try {
+      const W = 200, v = pg.getViewport({scale: W / vp.width, rotation: vp.rotation}), cv = document.createElement("canvas"), w = cv.width = W, h = cv.height = Math.max(1, Math.min(600, Math.round(v.height))), cx = cv.getContext("2d", {willReadFrequently: true});
+      cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h); await pg.render({canvasContext: cx, viewport: v}).promise;
+      const d = cx.getImageData(0, 0, w, h).data; let a = w, b = -1; for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { const i = (y * w + x) * 4; if (d[i] + d[i + 1] + d[i + 2] < 690) { if (x < a) a = x; b = x; break; } }
+      cv.width = cv.height = 0; return b < 0 || b - a > w * 0.88 ? null : [a / w * vp.width, (b + 1) / w * vp.width];
+    } catch (e) { return null; }
+  }
   async function textSpan(pg, vp){
     if (R.tx !== undefined) return R.tx;
     let out = null;
@@ -4081,6 +4091,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         const a = vp.convertToViewportPoint(it.transform[4], it.transform[5]), b = vp.convertToViewportPoint(it.transform[4] + (it.width || 0), it.transform[5]);
         l = Math.min(l, a[0], b[0]); r = Math.max(r, a[0], b[0]); n++;
       }
+      // (a form's boxes count too: a page opened as wide as its words alone had the boxes off its right edge)
+      for (const w of (await pg.getAnnotations().catch(() => [])) || []) { if (w.subtype !== "Widget" || w.hidden || !w.rect) continue; const a = vp.convertToViewportPoint(w.rect[0], w.rect[1]), b = vp.convertToViewportPoint(w.rect[2], w.rect[3]); l = Math.min(l, a[0], b[0]); r = Math.max(r, a[0], b[0]); }
+      if (n >= 3) { const k = await inkSpan(pg, vp); if (k) { l = Math.min(l, k[0]); r = Math.max(r, k[1]); } }
       l = Math.max(0, l); r = Math.min(vp.width, r);
       hs.sort((a, b) => a - b);
       if (n >= 3 && r - l > vp.width * 0.3 && r - l < vp.width * 0.9) out = {l, w: r - l, fs: hs.length ? hs[hs.length >> 1] : 0};
