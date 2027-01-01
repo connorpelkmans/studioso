@@ -783,7 +783,7 @@ function reviewMemoryStore(){
   /* ---------- Convert ---------- */
   const CONV = {src: null, stop: false, busy: false, n: 0};
   const kindOf = (name, type) => /\.pdf$/i.test(name) || type === "application/pdf" ? "pdf" : /\.docx$/i.test(name) ? "docx" : /\.pptx$/i.test(name) ? "pptx" : /^image\//.test(type || "") || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(name) ? "img" : "";
-  const convSay = (html, bad) => { const m = $("#pdtConvMsg"); if (!m) return; m.innerHTML = html; m.classList.toggle("pdt-bad", !!bad); if (html) m.scrollIntoView({block: "nearest"}); };
+  const convSay = (html, bad) => { const m = $("#pdtConvMsg"); if (!m) return; m.innerHTML = html; m.classList.toggle("pdt-bad", !!bad); };
   // the options in a list of files: the course that's open first, then the others, each under its name
   const fileOpts = (list, value) => {
     const name = f => f.courseId && state.courses[f.courseId] ? state.courses[f.courseId].name || state.courses[f.courseId].code || "A course" : "General", here = ui.fCourse && ui.fCourse !== "all" ? (ui.fCourse === "general" ? "" : ui.fCourse) : null, by = new Map();
@@ -791,7 +791,9 @@ function reviewMemoryStore(){
     const opt = f => `<option value="${esc(f.id)}"${f.id === value ? " selected" : ""}>${esc(f.name)}</option>`, ks = [...by.keys()].sort((a, b) => (b === here) - (a === here) || (a === "") - (b === "") || name(by.get(a)[0]).localeCompare(name(by.get(b)[0])));
     return ks.length < 2 ? list.map(opt).join("") : ks.map(k => `<optgroup label="${esc(name(by.get(k)[0]))}">${by.get(k).map(opt).join("")}</optgroup>`).join("");
   };
-  function convertOpen(){
+  // (id, a: the PDF that's open and the version of it that's showing, which is then the one to convert)
+  function convertOpen(id, a){
+    if (CONV.busy) { toast("Still converting. Stop it first, or wait."); return; }
     convDrop(); CONV.src = null;
     // the student's own files that convert: PDFs, Word, PowerPoint and pictures (a picture makes a PDF)
     const own = Object.values(state.files || {}).filter(f => f && f.kind === "file" && f.revs && f.revs.length && /\.(pdf|docx|pptx|png|jpe?g|webp|gif)$/i.test(curRev(f).name || f.name)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 500);
@@ -799,10 +801,11 @@ function reviewMemoryStore(){
       <div class="sheet-body pdt-body">
         <div class="drop pdt-drop" id="pdtDrop"><p style="margin:0 0 10px"><strong>Choose a PDF, a Word or PowerPoint file, or pictures.</strong><span class="mini pdt-dropsay">Or drop them here.</span></p>
           <label class="btn primary">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/*,application/pdf" multiple></label>
-          ${own.length ? `<select data-pdt="pick" aria-label="Or a file in Studyboard"><option value="">Or one of your files…</option>${fileOpts(own)}</select>` : ""}</div>
-        <div id="pdtConvOpts"></div><p class="mini" id="pdtConvMsg" aria-live="polite"></p>
-      </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-pdt="close">Close</button></div></div>`);
+          ${own.length ? `<select data-pdt="pick" aria-label="Or a file in Studyboard"><option value="">Or your files…</option>${fileOpts(own)}</select>` : ""}</div>
+        <div id="pdtConvOpts"></div>
+      </div><div class="sheet-foot"><p class="mini" id="pdtConvMsg" aria-live="polite"></p><span class="spacer"></span><button type="button" class="btn" data-pdt="close">Close</button><span id="pdtConvGo"></span></div></div>`);
     d.onclose = () => { if (!CONV.busy) convDrop(); };
+    const now = id && state.files[id]; if (now) convPick(now, a);
   }
   // the pictures' previews are let go when they're no longer shown
   function convDrop(){ if (CONV.src && CONV.src.urls) CONV.src.urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); }
@@ -810,6 +813,19 @@ function reviewMemoryStore(){
     convDrop(); CONV.n++; CONV.src = src; const box = $("#pdtDrop"); if (box && !box.classList.contains("small")) { box.classList.add("small"); const l = box.querySelector("label.btn"); if (l) { l.classList.remove("primary"); l.firstChild.textContent = "Choose Another"; } }
     if (src.kind === "img") { src.files = src.files.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})); src.urls = src.files.map(f => URL.createObjectURL(f)); }
     convSay(""); convertOptions();
+  }
+  // one of the student's own files, as it is now (a: or this version of it)
+  async function convPick(f, a){
+    if (!f) return;
+    if (CONV.busy) { toast("Still converting. Stop it first, or wait."); return; }
+    const rev = (a && (f.revs || []).find(r => r.assetId === a)) || curRev(f), ext = (/\.[a-z0-9]+$/i.exec(rev.name || "") || [""])[0], nm = f.name && ext && !f.name.toLowerCase().endsWith(ext.toLowerCase()) ? f.name + ext : f.name || rev.name, kind = kindOf(rev.name || f.name, rev.type), bytes = async () => lib().pdfBytesOf(rev.assetId);
+    // a picture is drawn from the file itself (imagesToPdf reads each one as an image), so its bytes are fetched first
+    if (kind === "img") {
+      try { const b = await bytes(); convSet({kind, files: [new File([b], nm, {type: rev.type || (/\.png$/i.test(nm) ? "image/png" : "image/jpeg")})], bytes: async () => b}); }
+      catch (err) { convSay("Couldn't open that picture here.", true); }
+      return;
+    }
+    convSet({kind, files: [{name: nm}], bytes, pending: kind === "pdf" ? (Array.isArray(f.pe) ? f.pe : []).filter(e => e && e.a === rev.assetId) : []});
   }
   const upIco = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>', downIco = upIco.replace("M12 19V5M6 11l6-6 6 6", "M12 5v14M6 13l6 6 6-6"), xIco = upIco.replace("M12 19V5M6 11l6-6 6 6", "M6 6l12 12M18 6L6 18");
   // (a scan's words are read on this device, as Recognize Text does)
@@ -820,6 +836,8 @@ function reviewMemoryStore(){
   };
   function convertOptions(){
     const box = $("#pdtConvOpts"), s = CONV.src; if (!box || !s) return;
+    // (at the foot, so it's in view however long the choices are)
+    const go = $("#pdtConvGo"); if (go) go.innerHTML = `<button type="button" class="btn primary" data-pdt="go">${s.kind === "pdf" ? "Convert and Download" : "Make the PDF"}</button>`;
     const many = s.files.length > 1, label = s.kind === "img" && many ? `${s.files.length} pictures` : s.files[0].name;
     const pages = `<label class="f"><span class="lh">Pages</span><input type="text" data-pdt="pages" placeholder="All, or 1-3, 5" style="width:10em"></label>`;
     if (s.kind === "pdf") box.innerHTML = `<p class="pdt-file"><b>${esc(label)}</b></p>
@@ -829,14 +847,12 @@ function reviewMemoryStore(){
         <label class="pde-chk"><input type="radio" name="pdtHow" value="same"> Looks the Same: every line stays in its place, for small changes</label></fieldset>
       <div class="pde-row2">${pages}${canRead() ? `<label class="f" data-pdt-for="docx"><span class="lh">Language of scanned pages</span><select data-pdt="lang">${SBOCR.LANGS.map(([k, n]) => `<option value="${k}"${k === lib().ocrLang() ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}<label class="f" data-pdt-for="pic" hidden><span class="lh">Picture sharpness</span><select data-pdt="dpi"><option value="72">Screen (72 dpi)</option><option value="150" selected>Good (150 dpi)</option><option value="300">Print (300 dpi)</option></select></label></div>
       <p class="mini" data-pdt-for="docx" id="pdtHowNote">${esc(HOW_NOTE.flow)}</p>
-      <p class="mini" data-pdt-for="pic" hidden>Several pages come as one ZIP.</p>
-      <div class="row-actions"><button type="button" class="btn primary" data-pdt="go">Convert and Download</button></div>`;
+      <p class="mini" data-pdt-for="pic" hidden>Several pages come as one ZIP.</p>`;
     else if (s.kind === "img") box.innerHTML = `<p class="pdt-file"><b>${esc(label)}</b></p>
       <ol class="pdt-pics">${s.files.map((f, k) => `<li><img src="${esc(s.urls[k])}" alt=""><span class="pdt-pn">${esc(f.name)}</span>${many ? `<button type="button" class="icon-btn" data-pdt="up" data-n="${k}" aria-label="Move ${esc(f.name)} Up"${k ? "" : " disabled"}>${upIco}</button><button type="button" class="icon-btn" data-pdt="down" data-n="${k}" aria-label="Move ${esc(f.name)} Down"${k < s.files.length - 1 ? "" : " disabled"}>${downIco}</button><button type="button" class="icon-btn" data-pdt="out" data-n="${k}" aria-label="Take Out ${esc(f.name)}">${xIco}</button>` : ""}</li>`).join("")}</ol>
       <p class="mini">Makes a PDF with one picture on each page, in this order.${window.SBPDE && SBPDE.scan && !P.locked() ? ` Photos of paper? <button type="button" class="link-btn" data-pdt="scan">Scan to PDF</button> also straightens and crops them.` : ""}</p>
-      <div class="row-actions"><button type="button" class="btn primary" data-pdt="go">Make the PDF</button><label class="btn">Add More Pictures<input type="file" class="sr" data-pdt-more accept="image/*" multiple></label></div>`;
-    else box.innerHTML = `<p class="pdt-file"><b>${esc(label)}</b></p><p class="mini">Makes a PDF${s.kind === "docx" ? " from the document's text, headings, lists, tables, pictures, footnotes, header and page numbers, with its spacing and margins" : ", one page per slide, with each slide's text, pictures, background and colored boxes"}. It's close to the original but not exact: fonts become standard ones${s.kind === "docx" ? ", so lines can break in other places" : ", and shapes and effects are simplified"}.</p>
-      <div class="row-actions"><button type="button" class="btn primary" data-pdt="go">Make the PDF</button></div>`;
+      <div class="row-actions"><label class="btn">Add More Pictures<input type="file" class="sr" data-pdt-more accept="image/*" multiple></label></div>`;
+    else box.innerHTML = `<p class="pdt-file"><b>${esc(label)}</b></p><p class="mini">Makes a PDF${s.kind === "docx" ? " from the document's text, headings, lists, tables, pictures, footnotes, header and page numbers, with its spacing and margins" : ", one page per slide, with each slide's text, pictures, background and colored boxes"}. It's close to the original but not exact: fonts become standard ones${s.kind === "docx" ? ", so lines can break in other places" : ", and shapes and effects are simplified"}.</p>`;
   }
   // "1-3, 5" as page numbers (all when empty; none when nothing typed is a page of this PDF). "3-1" means 1-3
   const pageList = (txt, n) => { const out = new Set(); String(txt || "").replace(/\s*[-–—]\s*/g, "-").split(/[,;\s]+/).forEach(part => { const m = part.trim().match(/^(\d+)\s*(?:-\s*(\d+)?)?$/); if (!m) return; let a = Number(m[1]), b = /-/.test(part) ? Number(m[2] || n) : a; if (b < a) [a, b] = [b, a]; for (let k = Math.max(1, a); k <= Math.min(n, b); k++) out.add(k); }); return out.size ? [...out].sort((a, b) => a - b) : String(txt || "").trim() ? [] : Array.from({length: n}, (_, i) => i + 1); };
@@ -1374,8 +1390,11 @@ function reviewMemoryStore(){
       step(k); let bmp; try { bmp = await createImageBitmap(s.files[k], {imageOrientation: "from-image"}); } catch (e) { bad.push(s.files[k].name); continue; }
       const sc = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(bmp.width * sc)); cv.height = Math.max(1, Math.round(bmp.height * sc)); const cx = cv.getContext("2d");
       const png = /png|gif|webp/i.test(s.files[k].type); if (!png) { cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); } cx.drawImage(bmp, 0, 0, cv.width, cv.height); if (bmp.close) bmp.close();
-      const blob = await new Promise(res => cv.toBlob(res, png ? "image/png" : "image/jpeg", 0.88)), data = new Uint8Array(await blob.arrayBuffer());
-      const img = png ? await doc.embedPng(data) : await doc.embedJpg(data), w = 612, h = Math.max(1, Math.round(612 * cv.height / cv.width)); doc.addPage([w, h]).drawImage(img, {x: 0, y: 0, width: w, height: h}); cv.width = cv.height = 0;
+      const to = (t, q) => new Promise(res => cv.toBlob(res, t, q)); let blob = await to(png ? "image/png" : "image/jpeg", 0.88);
+      // a photo kept as a PNG or WebP would make a huge PDF: a JPEG when that's far smaller (drawings and screenshots stay as they are)
+      if (png && blob.size > 1200000) { cx.globalCompositeOperation = "destination-over"; cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); const j = await to("image/jpeg", 0.92); if (j && j.size < blob.size * 0.5) blob = j; }
+      const data = new Uint8Array(await blob.arrayBuffer());
+      const img = blob.type === "image/png" ? await doc.embedPng(data) : await doc.embedJpg(data), w = 612, h = Math.max(1, Math.round(612 * cv.height / cv.width)); doc.addPage([w, h]).drawImage(img, {x: 0, y: 0, width: w, height: h}); cv.width = cv.height = 0;
     }
     const some = bad.slice(0, 3).join(", ") + (bad.length > 3 ? ` and ${bad.length - 3} more` : "");
     if (!doc.getPageCount()) throw new Error(`Couldn't read ${bad.length === 1 ? "that picture" : "those pictures"}. Try a JPEG or PNG${bad.some(n => /\.hei[cf]$/i.test(n)) ? " (this browser can't open HEIC photos)" : ""}.`);
@@ -1498,16 +1517,7 @@ function reviewMemoryStore(){
       } else if (t.name === "pdtTo") {
         const pic = t.value !== "docx"; document.querySelectorAll("#pdtConv [data-pdt-for]").forEach(x => { x.hidden = (x.dataset.pdtFor === "pic") !== pic; });
       } else if (t.dataset.pdt === "pick") {
-        const f = state.files[t.value]; t.value = ""; if (!f) return;
-        if (CONV.busy) { toast("Still converting. Stop it first, or wait."); return; }
-        const rev = curRev(f), ext = (/\.[a-z0-9]+$/i.exec(rev.name || "") || [""])[0], nm = f.name && ext && !f.name.toLowerCase().endsWith(ext.toLowerCase()) ? f.name + ext : f.name || rev.name, kind = kindOf(rev.name || f.name, rev.type), bytes = async () => lib().pdfBytesOf(rev.assetId);
-        // a picture is drawn from the file itself (imagesToPdf reads each one as an image), so its bytes are fetched first
-        if (kind === "img") {
-          try { const b = await bytes(); convSet({kind, files: [new File([b], nm, {type: rev.type || (/\.png$/i.test(nm) ? "image/png" : "image/jpeg")})], bytes: async () => b}); }
-          catch (err) { convSay("Couldn't open that picture here.", true); }
-          return;
-        }
-        convSet({kind, files: [{name: nm}], bytes, pending: kind === "pdf" ? (Array.isArray(f.pe) ? f.pe : []).filter(e => e && e.a === rev.assetId) : []});
+        const f = state.files[t.value]; t.value = ""; await convPick(f);
       }
     }
     if (t.closest("#pdtBatch") && t.dataset.pdt === "act") batchOptions();
@@ -1570,8 +1580,9 @@ function reviewMemoryStore(){
     return true;
   });
   SBPDFT = window.SBPDFT = {
+    pages: (t, n) => pageList(t, n),
     filesBtns: () => inPreview() ? "" : `<button type="button" class="btn small" data-act="pdt-tools">${tIco(T_TOOLS)}PDF Tools${P.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>`,
-    convert: () => { if (lib()) convertOpen(); },
+    convert: (id, a) => { if (lib()) convertOpen(id, a); },
     review: {on: REVIEW_ON, norm: reviewNorm, merge: reviewMerge, can: reviewCan, key: reviewKey, memoryStore: reviewMemoryStore}
   };
   const css = document.createElement("style");
@@ -1589,9 +1600,9 @@ function reviewMemoryStore(){
 @media (hover:none){.pdt-dropsay{display:none!important}}
 .pdt-file{margin:0;overflow-wrap:anywhere}
 #pdtConvOpts{display:grid;gap:10px}
-#pdtConvOpts:empty,#pdtConvMsg:empty{display:none}
+#pdtConvOpts:empty,#pdtConvMsg:empty,#pdtConvGo:empty{display:none}
 #pdtConvOpts > *{margin:0}
-#pdtConvMsg{margin:0;font-size:.88rem;color:var(--ink)}
+#pdtConvMsg{flex:1 1 100%;margin:0;max-height:26vh;overflow:auto;font-size:.88rem;color:var(--ink)}
 #pdtConvMsg.pdt-bad{color:var(--late)}
 .pdt-pics{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:46vh;overflow:auto}
 .pdt-pics li{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}

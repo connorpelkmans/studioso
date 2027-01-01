@@ -127,10 +127,10 @@ const SYL = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.keyboard.press("Control+End");
     await page.keyboard.type(" Extra credit: write a two page reflection on the lab safety rules, the microscope procedure and the cell staining activity, and hand it in at the start of the final week of classes.");
     await page.waitForTimeout(400);
-    ok(/This paragraph is now \d+ lines? longer and overlaps what's below/.test(await msg()), "while typing, the bar says the paragraph now overlaps what's below: " + await msg());
+    ok(/^Now \d+ lines? longer, so it covers what's below/.test(await msg()), "while typing, the bar says the paragraph now overlaps what's below: " + await msg());
     await shot("2-paragraph-overlaps");
     await page.keyboard.press("Enter"); await page.keyboard.press("Control+Enter"); await page.waitForTimeout(500);
-    ok(/overlaps what's below/.test(toasts.slice(-3).join(" | ")), "and says so again when it's done: " + toasts.slice(-3).join(" | "));
+    ok(/covers what's below/.test(toasts.slice(-3).join(" | ")), "and says so again when it's done: " + toasts.slice(-3).join(" | "));
     pe = await edits();
     ok(/classes\.$/.test(pe.find(e => e.k === "p").t) && !(await page.evaluate(() => [...document.querySelectorAll(".pde-e.k-p .pde-pl")].some(l => !l.textContent.trim()))), "a new line at the very end isn't kept (no empty line drawn below it)");
 

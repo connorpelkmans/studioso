@@ -32,7 +32,8 @@ function pdrLetters(ol, O, font){
       const M = pdrMul(tm, s.m), F = s.f || {}, fm = F.isType3Font && F.fontMatrix ? F.fontMatrix[0] : 0.001, hide = s.mode === 3 || s.mode === 7;
       for (const g of a[0] || []) {
         if (typeof g === "number") { if (F.vertical) y += g * s.fs / 1000; else x -= g * s.fs * s.hs / 1000; continue; } if (!g) continue;
-        const w = (g.width || 0) * fm * s.fs, u = String(g.unicode || ""), sp = !!g.isSpace || !!u && !u.trim(), more = s.ch + (g.isSpace ? s.wd : 0);
+        // (isSpace only says its code is 32, and in a font whose letters are numbered as they're used that's any letter: what it says decides)
+        const w = (g.width || 0) * fm * s.fs, u = String(g.unicode || ""), sp = u ? !u.trim() : !!g.isSpace, more = s.ch + (g.isSpace ? s.wd : 0);
         if (F.vertical) { const vm = g.vmetric || F.defaultVMetrics || [-1000, 0, 880], d = -vm[0] * fm * s.fs + more; out.push({u, p: pdrAt(M, x - w / 2, y - d), q: pdrAt(M, x + w / 2, y - d), v: pdrAt(M, x - w / 2, y), hide, sp, up: true}); y -= d; }
         else { out.push({u, p: pdrAt(M, x, y + s.rise), q: pdrAt(M, x + w * s.hs, y + s.rise), v: pdrAt(M, x, y + s.rise + s.fs), hide, sp}); x += (w + more) * s.hs; }
       }

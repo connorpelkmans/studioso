@@ -435,7 +435,7 @@ function normPdfEdits(list, max, maxF){
     if (e.k === "h") {
       x.text = typeof e.text === "string" ? e.text.slice(0, 300) : ""; x.pos = ["tl", "tc", "tr"].includes(e.pos) ? e.pos : "tr";
       x.num = ["none", "bl", "bc", "br", "tr"].includes(e.num) ? e.num : "none"; x.fmt = ["n", "pn", "pnn"].includes(e.fmt) ? e.fmt : "n";
-      x.fs = fin(e.fs, 6, 24) || 10; if (e.skip1) x.skip1 = true; if (hex(e.c)) x.c = hex(e.c);
+      x.fs = fin(e.fs, 6, 24) || 10; if (e.skip1) x.skip1 = true; if (Number.isInteger(e.start) && e.start >= 0 && e.start < 10000 && e.start !== 1) x.start = e.start; if (hex(e.c)) x.c = hex(e.c);
       if (!x.text && x.num === "none") continue;
       seen.add(e.id); out.push(x); continue;
     }
@@ -445,10 +445,18 @@ function normPdfEdits(list, max, maxF){
       x.fs = fin(e.fs, 12, 200) || 60; x.c = hex(e.c) || "#c0262d"; x.op = fin(e.op, 0.03, 0.6) || 0.18; if (e.diag === false) x.diag = false;
       seen.add(e.id); out.push(x); continue;
     }
-    // the PDF's bookmarks, written fresh: [{t, p, kids}], two levels
+    // the PDF's bookmarks, written fresh: [{t, p, kids}] at any depth. p 0: a heading that goes nowhere; d: where on its page; u: a web address; b, i, c, open: its look
     if (e.k === "o") {
-      const it = (l, deep) => (Array.isArray(l) ? l : []).slice(0, 300).map(v => v && typeof v.t === "string" && v.t.trim() ? Object.assign({t: v.t.slice(0, 200), p: Math.round(fin(v.p, 1, 99999) || 1)}, deep ? {} : {kids: it(v.kids, true)}) : null).filter(Boolean);
-      x.items = it(e.items, false); seen.add(e.id); out.push(x); continue;
+      let left = 2000; const num = v => typeof v === "number" && isFinite(v) ? Math.round(v * 100) / 100 : null;
+      const it = (l, deep) => (Array.isArray(l) ? l : []).slice(0, 500).map(v => {
+        if (!v || typeof v.t !== "string" || !v.t.trim() || left-- <= 0) return null;
+        const o = {t: v.t.slice(0, 200), p: v.p === 0 ? 0 : Math.round(fin(v.p, 1, 99999) || 1)};
+        if (o.p && Array.isArray(v.d) && /^(XYZ|Fit(H|V|R|B|BH|BV)?)$/.test(v.d[0])) o.d = [v.d[0]].concat(v.d.slice(1, 5).map(num));
+        if (!o.p && typeof v.u === "string" && /^(https?:|mailto:)/i.test(v.u)) o.u = v.u.slice(0, 2000);
+        if (v.b) o.b = 1; if (v.i) o.i = 1; if (v.open) o.open = 1; if (Array.isArray(v.c) && v.c.length === 3) o.c = v.c.map(n => Math.max(0, Math.min(255, Math.round(Number(n) || 0))));
+        if (deep < 11) { const k = it(v.kids, deep + 1); if (k.length || !deep) o.kids = k; } return o;
+      }).filter(Boolean);
+      x.items = it(e.items, 0); seen.add(e.id); out.push(x); continue;
     }
     // a link taken out: where it was
     if (e.k === "l" && e.del) {
@@ -514,7 +522,7 @@ function normPdfEdits(list, max, maxF){
       { const ind = fin(e.ind, -2000, 2000); if (ind) x.ind = ind; }   // the first line's indent (less than 0: it hangs out to the left)
       // words in other faces (italics, bold): runs of [letters, style] over the text, and where a piece of each style is on the page
       if (Array.isArray(e.runs) && Array.isArray(e.sty) && e.sty.length > 1 && e.sty.length <= 8) {
-        const sty = e.sty.map(st => { const so = st && pt(st.o), w = st && fin(st.w, 0, 1e5), y0 = st && fin(st.y0, -1e4, 1e4), y1 = st && fin(st.y1, -1e4, 1e4); return ok2(so) && w != null && y0 != null && y1 != null && y1 > y0 ? Object.assign({f: ["h", "t", "c"].includes(st.f) ? st.f : "h", b: st.b ? 1 : 0, i: st.i ? 1 : 0, o: so, w, y0, y1}, typeof st.cf === "string" && /^[\w ",'-]{1,200}$/.test(st.cf) ? {cf: st.cf} : {}) : null; });
+        const sty = e.sty.map(st => { const so = st && pt(st.o), w = st && fin(st.w, 0, 1e5), y0 = st && fin(st.y0, -1e4, 1e4), y1 = st && fin(st.y1, -1e4, 1e4); return ok2(so) && w != null && y0 != null && y1 != null && y1 > y0 ? Object.assign({f: ["h", "t", "c"].includes(st.f) ? st.f : "h", b: st.b ? 1 : 0, i: st.i ? 1 : 0, o: so, w, y0, y1}, typeof st.cf === "string" && /^[\w ",'-]{1,200}$/.test(st.cf) ? {cf: st.cf} : {}, st.add ? {add: 1} : {}) : null; });
         const runs = e.runs.slice(0, 2000).map(r => Array.isArray(r) && r[0] > 0 && r[0] <= 8000 && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[1] >= 0 && r[1] < sty.length ? [r[0], r[1]] : null);
         if (sty.every(Boolean) && runs.length && runs.every(Boolean)) { x.runs = runs; x.sty = sty; }
       }
