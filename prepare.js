@@ -36,6 +36,9 @@ fs.cpSync(path.join(root, "vendor", "embed-4.3.2"), path.join(vendor, "embed-4.3
 // The iPhone and Android apps (STUDYBOARD_OUT) leave it out: the app never offers Gemma 4 on a phone or tablet (e4bCantHere in
 // src/js/01-ai-device.js refuses both before anything is loaded), so its 47 MB would only make the download bigger
 if (!process.env.STUDYBOARD_OUT) fs.cpSync(path.join(root, "vendor", "litertlm-0.19.0"), path.join(vendor, "litertlm-0.19.0"), { recursive: true });
+// The text reader for scans (Tesseract.js, src/js/01-ocr.js): Recognize Text in the PDF editor, and photos for the AI on the device. The
+// iPhone app (its pages are served from capacitor://) leaves it out: it reads with Apple's Vision instead
+if (!/^capacitor:/.test(process.env.STUDYBOARD_BASE || "")) fs.cpSync(path.join(root, "vendor", "tesseract-7.0.0"), path.join(vendor, "tesseract-7.0.0"), { recursive: true });
 // pdf-lib writes edited PDFs (the reader's Edit mode), loaded from vendor/pdflib/ the first time someone edits
 fs.mkdirSync(path.join(vendor, "pdflib"), { recursive: true });
 for (const f of ["pdf-lib.min.js", "fontkit.umd.min.js", "pdf-lib-crypt.min.js", "LICENSE.md", "LICENSE-pdf-lib-crypt.md", "NOTICE.txt"]) fs.copyFileSync(path.join(root, "vendor", "pdflib", f), path.join(vendor, "pdflib", f));

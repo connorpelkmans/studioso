@@ -1172,7 +1172,7 @@ function reviewMemoryStore(){
       <div class="sheet-body pdt-body">
         <div class="row-actions"><button type="button" class="link-btn" data-pdt="all">Select All</button><button type="button" class="link-btn" data-pdt="none">Select None</button></div>
         <ul class="pdt-files">${list.map(f => `<li><label class="pde-chk"><input type="checkbox" data-pdt-f="${esc(f.id)}"> ${esc(f.name)} <span class="mini">${mb(curRev(f).size || 0)}</span></label><span class="mini" data-pdt-st="${esc(f.id)}"></span></li>`).join("")}</ul>
-        <label class="f"><span class="lh">Change</span><select data-pdt="act"><option value="small">Make smaller</option><option value="header">Add a header and page numbers</option><option value="wm">Add a watermark</option><option value="lock">Lock form answers and markup</option><option value="pw">Protect with a password (download a ZIP)</option>${aiReady() ? `<option value="ocr">Recognize text in scans (uses AI)</option>` : ""}</select></label>
+        <label class="f"><span class="lh">Change</span><select data-pdt="act"><option value="small">Make smaller</option><option value="header">Add a header and page numbers</option><option value="wm">Add a watermark</option><option value="lock">Lock form answers and markup</option><option value="pw">Protect with a password (download a ZIP)</option>${lib() && lib().ocrHere() || aiReady() ? `<option value="ocr">Recognize text in scans</option>` : ""}</select></label>
         <div id="pdtBatchOpts"></div><p class="mini" id="pdtBatchMsg" aria-live="polite"></p>
       </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-pdt="close">Close</button><button type="button" class="btn primary" data-pdt="run">Change Them</button></div></div>`);
     batchOptions();
@@ -1184,6 +1184,7 @@ function reviewMemoryStore(){
       : act === "header" ? `<label class="f"><span class="lh">Header</span><input type="text" data-pdt="htext" maxlength="200" value="${esc([m.name, lib() ? lib().todayText() : ""].filter(Boolean).join(" · "))}"></label><label class="f"><span class="lh">Page numbers</span><select data-pdt="hnum"><option value="bc">Bottom center: Page 1 of 9</option><option value="br">Bottom right: Page 1 of 9</option><option value="none">None</option></select></label>`
       : act === "wm" ? `<label class="f"><span class="lh">Watermark</span><input type="text" data-pdt="wm" maxlength="60" value="DRAFT"></label>`
       : act === "pw" ? `<div class="pde-row2"><label class="f"><span class="lh">Password</span><input type="password" data-pdt="pw1" autocomplete="new-password"></label><label class="f"><span class="lh">Type it again</span><input type="password" data-pdt="pw2" autocomplete="new-password"></label></div><p class="mini">Studyboard doesn't keep the password, so remember it. Your copies in Studyboard stay without one.</p>`
+      : act === "ocr" && lib().ocrHere() ? `<p class="mini">The pages are read on this device: nothing is sent anywhere. Pages that already have text are skipped.</p>`
       : act === "ocr" ? (() => { const W = lib().aiWhoGets(); return `<div class="pde-ai-note" role="note"><b>Pictures of the pages are sent to ${esc(W.company)}.</b> For each PDF you pick, Studyboard sends a picture of each page that has no text yet to <b>${esc(W.company)} ${esc(W.product)}</b> to read its words. Nothing else is sent. Pages that already have text are skipped.</div>`; })()
       : `<p class="mini">Form answers and highlights or comments saved into these PDFs become part of the page.</p>`;
   }
@@ -1192,7 +1193,8 @@ function reviewMemoryStore(){
     if (!ids.length) { msg.textContent = "Pick the PDFs to change."; return; }
     const val = k => (d.querySelector(`[data-pdt="${k}"]`) || {}).value;
     if (act === "pw" && ((val("pw1") || "").length < 4 || val("pw1") !== val("pw2"))) { msg.textContent = (val("pw1") || "").length < 4 ? "Use a password of 4 characters or more." : "The two passwords don't match."; return; }
-    if (act === "ocr" && !(await askBox({title: "Send Page Pictures?", text: `Pictures of the pages without text in ${ids.length} PDF${ids.length === 1 ? "" : "s"} go to ${lib().aiWhoGets().company}.`, yes: "Send Them", no: "Cancel"}))) return;
+    const here = act === "ocr" && lib().ocrHere();
+    if (act === "ocr" && !here && !(await askBox({title: "Send Page Pictures?", text: `Pictures of the pages without text in ${ids.length} PDF${ids.length === 1 ? "" : "s"} go to ${lib().aiWhoGets().company}.`, yes: "Send Them", no: "Cancel"}))) return;
     const run = d.querySelector('[data-pdt="run"]'); run.disabled = true; d.dataset.busy = "1"; BATCH.stop = false;
     const L = await lib().loadLib(), zip = []; let ok = 0, fail = 0;
     for (const fid of ids) {
@@ -1206,7 +1208,7 @@ function reviewMemoryStore(){
           await loadPdfJs(); const pd = await window.pdfjsLib.getDocument({data: bytes.slice(), ...PDF_OPTS}).promise, need = [];
           for (let n = 1; n <= pd.numPages; n++) { const tc = await (await pd.getPage(n)).getTextContent(); if (tc.items.filter(i => String(i.str || "").trim()).length < 3) need.push(n); }
           if (!need.length) { set("Already has text"); try { pd.destroy(); } catch (e) {} continue; }
-          const read = await lib().ocrRead(pd, need, (d, t) => set(`Reading pages (${d} of ${t} done)…`)); try { pd.destroy(); } catch (e) {}
+          const read = await lib().ocrRead(pd, need, (d, t) => set(`Reading pages (${d} of ${t} done)…`), null, {by: here ? "here" : "ai", lang: lib().ocrLang()}); try { pd.destroy(); } catch (e) {}
           const base = pending.length ? (await bakeAll(bytes, pending.map(e => Object.assign({}, e)), {})).bytes : bytes;
           out = (await lib().ocrApply(base, read)).bytes; label = `text recognized on ${need.length} page${need.length === 1 ? "" : "s"}`;
         } else {

@@ -252,6 +252,9 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   ok(E.pdeNumText("pnn", 2, 9) === "Page 2 of 9" && E.pdeNumText("n", 2, 9) === "2", "page number styles");
   const od = await L.PDFDocument.load(b1), ofont = await od.embedFont(L.StandardFonts.Helvetica);
   ok(await E.pdeOcrLayer(L, od, 1, [{t: "Recognized words here", o: [72, 400], r: 0, w: 200, h: 14}, {t: "", o: [0, 0], w: 5, h: 5}], ofont) === 1, "recognized lines become invisible text (empty ones are skipped)");
+  { const wd = await L.PDFDocument.create(), wf = await wd.embedFont("Helvetica"); wd.addPage([612, 792]); await E.pdeOcrLayer(L, wd, 1, [{t: "Name   Date Score", o: [72, 400], r: 0, w: 300, h: 12, fs: 12, ws: [["Name", 0, 40], ["Date", 120, 150], ["Score", 260, 300]]}], wf);
+    const c = Buffer.from(require("zlib").inflateSync(Buffer.from(wd.getPage(0).node.Contents().get(0) instanceof L.PDFRef ? wd.context.lookup(wd.getPage(0).node.Contents().get(0)).contents : []))).toString(), tz = Number(/([\d.]+) Tz/.exec(c)[1]) / 100, w = t => wf.widthOfTextAtSize(t, 12) * tz, gap = [...c.matchAll(/> (-?[\d.]+) </g)].map(m => -m[1] / 1000 * 12 * tz);
+    ok(/TJ/.test(c) && Math.abs(w("Name ") + gap[0] - 120) < 0.2 && Math.abs(w("Name ") + gap[0] + w("Date ") + gap[1] - 260) < 0.2, "a recognized line whose words have places: each word starts where it's printed"); }
   const ob = await od.save(), ot = await textOf(ob);
   ok(ot.some(i => i.s === "Recognized words here" && Math.abs(i.x - 72) < 0.5 && Math.abs(i.w - 200) < 2), "where the words are, as wide as they are");
   const oi = ot.find(i => i.s === "Recognized words here"), ore = await E.pdeBake(L, ob, [region(oi, {t: "Changed words"})]);
