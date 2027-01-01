@@ -409,7 +409,10 @@
   "99-feature-intros.js"
  ],
  "lazy": {
-  "scenes.js": [
+  "pdfplus.js": [
+      "99-pdf-plus.js", "99-pdf-word.js", "99-pdf-redact.js"
+    ],
+    "scenes.js": [
    "20-scenes-stub.js"
   ],
   "tp.css": [

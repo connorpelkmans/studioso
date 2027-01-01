@@ -462,7 +462,7 @@ var SBPRO = null;
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
     calsync: "Your classes and shifts come in from Google Calendar or Outlook, so study is never booked over them. Your deadlines and sessions go out.",
     reader: "Open a reading from its task and pick up where you left off. Reading, highlighting and notes from highlights are free; Pro adds Ask, Study and cards from your highlights.",
-    pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. In Files and under the Reader's More.",
+    pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, redacting private words and pictures, a password, comparing versions and converting files. In Files and under the Reader's More.",
     lecture: "Record a class, or add photos of the board or slides. You get a summary, study notes and draft cards that count toward your next exam.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
     cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing, and matching your cards to ideas. Colour by Knowledge is free.",
@@ -548,7 +548,7 @@ var SBPRO = null;
     {prod: "class", name: "Capture This Class", line: "On a class in Today's Plan: record it or add slides, and get a summary, notes and cards.", go: viaAct("lec-open"), kw: "record recording lecture audio transcript transcribe microphone slides photos"},
     {prod: "class", name: "Classes", line: "On a course's page: every class you captured, with its notes, recording and cards.", go: onTab("courses"), kw: "lectures recordings past classes catch up missed class"},
     {prod: "class", name: "Reader", line: "Open any PDF, Word or PowerPoint file in Files: highlight it, ask about it, make cards.", go: onTab("files"), kw: "read pdf highlight annotate textbook chapter reading"},
-    {prod: "class", name: "PDF Tools", line: "In Files: merge, split, convert, sign, stamp, number and password-protect PDFs.", go: viaAct("pdt-tools"), kw: "pdf edit merge combine split convert compress sign watermark password word docx rotate pages"},
+    {prod: "class", name: "PDF Tools", line: "In Files: merge, split, convert, sign, stamp, number, redact and password-protect PDFs.", go: viaAct("pdt-tools"), kw: "pdf edit merge combine split convert compress sign watermark password word docx rotate pages redact black out remove private name hide unlock"},
     {prod: "class", name: "Make Cards", line: "In Review: flashcards and questions from your notes, slides, files or a link.", go: viaAct("fc-ai"), kw: "flashcards generate create ai quizlet"},
     {prod: "class", name: "Cards From a Link", line: "In Make Cards, on the Link tab: a YouTube video or web page becomes cards and a note.", go: () => { viaAct("fc-ai")(); setTimeout(() => { const b = dlg.querySelector("#mkTab-link"); if (b) b.click(); }, 200); }, kw: "youtube video url website web page link flashcards"},
     {prod: "assign", name: "Writing Studio", line: "On a paper or essay: sources, quotes, an outline and a citation check, beside your doc.", go: viaAct("cf-view", {id: "writing"}), kw: "essay paper", known: 1},
@@ -3814,19 +3814,21 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         R.doc = doc; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn(); if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit(); return;
       }
       await loadPdfJs();
-      let doc = null, pw = "";
-      // a PDF with a password asks for it (up to three tries); the password isn't kept
+      // (one the editor has just saved, or opens again, with what was typed for it a moment ago)
+      const pass = P.pdfPass && P.pdfPass.id === rev.assetId ? P.pdfPass : null; P.pdfPass = null;
+      let doc = null, pw = pass ? pass.pw : "";
+      // a PDF with a password asks for it (up to three tries); the password is forgotten when the reader closes
       for (let tries = 0; !doc; tries++) {
         try { doc = await window.pdfjsLib.getDocument(Object.assign({data: bytes.slice()}, PDF_OPTS, bytes.length < 40e6 ? {fontExtraProperties: true} : {}, pw ? {password: pw} : {})).promise; }   // (the fonts' names, bold and italic, which the editor goes by: a little more memory, so not for a huge file)
         catch (err) {
           if (!(err && err.name === "PasswordException") || tries >= 3 || R !== my) throw err;
-          const v = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to open it.", input: {label: "Password", max: 128}, yes: "Open", no: "Cancel"});
+          const v = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to open it.", input: {label: "Password", type: "password", max: 128}, yes: "Open", no: "Cancel"});
           if (v == null) { if (R === my) { const box = $("#pdrPages"); if (box) box.innerHTML = `<p class="pdr-wait">This PDF needs its password to open.</p>`; } return; }
           pw = v;
         }
       }
       if (R !== my) { try { doc.destroy(); } catch (e) {} return; }
-      R.doc = doc; R.pw = !!pw; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn();
+      R.doc = doc; R.pw = pw; R.owner = (pass && pass.owner) || ""; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn();
       if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit();
     } catch (e) {
       if (R !== my) return;

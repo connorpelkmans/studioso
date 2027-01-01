@@ -13,12 +13,12 @@ Written December 31, 2026. Only phase 0 is built so far.
 | Removed text really gone | Done | | S | 0 |
 | Batch / Action Wizard | Batch built, hidden (`PDT_BATCH = false`) | Switch on, then saved recipes | S, then M | 1, 3 |
 | Sharing and review tracking | Peer Review built, off (`PEER_REVIEW_ON = false`). Group Review: groundwork only | Switch on; finish Group Review | S, then M | 1, 3 |
-| OCR without AI | On-device reader exists, but Recognize Text doesn't use it | Connect them, add languages | M | 1 |
-| Editing locked PDFs | Refused | Open with the student's password | S | 1 |
+| OCR without AI | Done: seven languages on the device; Apple Vision in the iPhone app | More alphabets; a check on real phones | S | 1 |
+| Editing locked PDFs | Done | | S | 1 |
 | Dropbox, Box | None | Two adapters in `cloud-files` | M | 1 |
 | Bates numbering | Headers and page numbers only | Numbering across files | S | 1 |
-| Permanent redaction | None | New tool | L | 2 |
-| PDF to Word | Text and headings only | Tables, pictures, columns | L | 2 |
+| Permanent redaction | Done (`99-pdf-redact.js`) | A check in Acrobat itself | S | 2 |
+| PDF to Word | Done: tables, pictures, lists, links, columns, scans (`99-pdf-word.js`) | A check in Microsoft Word itself | S | 2 |
 | PDF to Excel | None | Table finder and .xlsx writer | L | 2 |
 | PDF to PowerPoint | None | .pptx writer | M | 2 |
 | Excel to PDF | Can be viewed, not converted | Draw the grid to PDF | M | 2 |

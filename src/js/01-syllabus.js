@@ -617,7 +617,9 @@ function loadPdfJs(){
   if (!pdfReady) pdfReady = (async () => {
     const mod = await import(new URL(PDFJS_URL, document.baseURI).href);
     mod.GlobalWorkerOptions.workerSrc = new URL(PDFW_URL, document.baseURI).href;
-    window.pdfjsLib = mod;
+    // (this PDF.js closes a PDF through the task that opened it; the app closes the PDF itself, in many places)
+    const closes = d => { const D = Object.getPrototypeOf(d); if (typeof d.destroy !== "function") D.destroy = function(){ return this.loadingTask.destroy(); }; };
+    window.pdfjsLib = Object.assign({}, mod, {getDocument: o => { const t = mod.getDocument(o); t.promise.then(closes, () => {}); return t; }});
   })().catch(e => { pdfReady = null; throw e; });
   return pdfReady;
 }

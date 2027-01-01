@@ -559,6 +559,10 @@ How to use it: tick each box once every bullet under it behaves as written. Test
 - [ ] **PDF reader**
   - Free: highlight in 4 colours, underline, strike, to note, Highlights list.
   - Pro Edit: edit text, Add Text, White-Out, Marks, Picture, Equation, Sign, Stamp, Watermark, Link, Fillable fields, header and page numbers, own fonts.
+  - Redact: find a name, My Details, emails, phones, IDs; drag and tap; review; Redact; the result's check marks; Delete Earlier Version. Open the download in Acrobat or Preview and search for a removed word.
+  - Locked PDFs: one that asks for a password to open, and one whose owner limits changes. Edit and save both.
+  - Recognize Text with no AI set up: a scan on the website, the desktop app, Android, and the iPhone app (Apple Vision).
+  - Convert, PDF to Word, both looks: open the result in Microsoft Word.
   - Quick Fill. Multi-select / align. History. Find and Replace.
   - Pages: rotate, remove, move, add, merge, save selected.
   - Save as new version. Signed-PDF warning. Download options (password, lock, smaller).

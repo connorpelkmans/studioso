@@ -4,8 +4,8 @@ const assert = require("assert"), path = require("path");
 const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
-const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind");
-const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace, pdeTextOf, pdeFontkit, pdeNeeds, pdeCantDraw, PDE_LETTERS, PDE_SIGNS, pdeKit");
+const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind, pdeStripPage, pdeSweep");
+const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace, pdeTextOf, pdeFontkit, pdeNeeds, pdeCantDraw, PDE_LETTERS, PDE_SIGNS, pdeKit, pdeSweep");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens, pdtReadDocx");
 const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
@@ -252,6 +252,9 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   ok(E.pdeNumText("pnn", 2, 9) === "Page 2 of 9" && E.pdeNumText("n", 2, 9) === "2", "page number styles");
   const od = await L.PDFDocument.load(b1), ofont = await od.embedFont(L.StandardFonts.Helvetica);
   ok(await E.pdeOcrLayer(L, od, 1, [{t: "Recognized words here", o: [72, 400], r: 0, w: 200, h: 14}, {t: "", o: [0, 0], w: 5, h: 5}], ofont) === 1, "recognized lines become invisible text (empty ones are skipped)");
+  { const wd = await L.PDFDocument.create(), wf = await wd.embedFont("Helvetica"); wd.addPage([612, 792]); await E.pdeOcrLayer(L, wd, 1, [{t: "Name   Date Score", o: [72, 400], r: 0, w: 300, h: 12, fs: 12, ws: [["Name", 0, 40], ["Date", 120, 150], ["Score", 260, 300]]}], wf);
+    const c = Buffer.from(require("zlib").inflateSync(Buffer.from(wd.getPage(0).node.Contents().get(0) instanceof L.PDFRef ? wd.context.lookup(wd.getPage(0).node.Contents().get(0)).contents : []))).toString(), tz = Number(/([\d.]+) Tz/.exec(c)[1]) / 100, w = t => wf.widthOfTextAtSize(t, 12) * tz, gap = [...c.matchAll(/> (-?[\d.]+) </g)].map(m => -m[1] / 1000 * 12 * tz);
+    ok(/TJ/.test(c) && Math.abs(w("Name ") + gap[0] - 120) < 0.2 && Math.abs(w("Name ") + gap[0] + w("Date ") + gap[1] - 260) < 0.2, "a recognized line whose words have places: each word starts where it's printed"); }
   const ob = await od.save(), ot = await textOf(ob);
   ok(ot.some(i => i.s === "Recognized words here" && Math.abs(i.x - 72) < 0.5 && Math.abs(i.w - 200) < 2), "where the words are, as wide as they are");
   const oi = ot.find(i => i.s === "Recognized words here"), ore = await E.pdeBake(L, ob, [region(oi, {t: "Changed words"})]);
@@ -356,6 +359,19 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     ok(await nPics((await E.pdeBake(L, await pics(), [{id: "x", k: "x", p: 1, i: 0, img: "q"}], {images: {q: {bytes: png(9, 9, 9), type: "png"}}})).bytes) === 1, "a swapped picture leaves only the new one");
     const hid = await E.pdeBake(L, await pics(), [{id: "w", k: "w", p: 1, o: [60, 60], r: 0, w: 30, h: 10, bg: "#ffffff"}]), clear = await E.pdeBake(L, await pics(), [{id: "w", k: "w", p: 1, o: [300, 300], r: 0, w: 30, h: 10, bg: "#ffffff"}]);
     ok(hid.report.hidden === 1 && clear.report.hidden === 0, "covering part of a picture is reported as hidden, not removed");
+    {
+      const grp = async body => { const d = await L.PDFDocument.create(), pg = d.addPage([612, 792]), c = d.context, N = L.PDFName.of, im = await d.embedPng(png(4, 5, 6)); await d.flush(); const f = c.register(c.obj({Type: "Font", Subtype: "Type1", BaseFont: "Helvetica", Encoding: "WinAnsiEncoding"}));
+        const g = c.register(c.stream(body, {Type: "XObject", Subtype: "Form", BBox: [0, 0, 612, 792], Resources: {Font: {F1: f}, XObject: {Im: im.ref}}})); pg.node.set(N("Resources"), c.obj({XObject: {G: g}})); pg.node.set(N("Contents"), c.register(c.stream("/G Do"))); return d.save({useObjectStreams: false}); };
+      const cov = {id: "w", k: "w", p: 1, o: [70, 695], r: 0, w: 120, h: 20, bg: "#ffffff"}, at = async body => (await E.pdeBake(L, await grp(body), [cov])), words = "BT /F1 12 Tf 72 700 Td (SECRETWORD) Tj ET 72 690 200 1 re f";
+      const w1 = await at(words); ok(w1.report.hidden === 0 && !inside(w1.bytes, "SECRETWORD"), "words in a group are gone, and nothing says they're only hidden");
+      ok((await at("72 690 200 40 re f")).report.hidden === 1 && (await at("q 100 0 0 40 72 690 cm /Im Do Q BT /F1 12 Tf 72 400 Td (Elsewhere) Tj ET")).report.hidden === 1 && (await at("q 100 0 0 40 72 300 cm /Im Do Q BT /F1 12 Tf 72 700 Td (Here) Tj ET")).report.hidden === 0, "a drawing or a picture in a group, under a white-out, is reported; one somewhere else isn't");
+      // a list of pictures on the group of pages, which no page reads as each has its own
+      const u = await L.PDFDocument.load(await pics()); u.catalog.Pages().set(L.PDFName.of("Resources"), u.context.obj({XObject: {Old: [...u.getPage(0).node.Resources().lookup(L.PDFName.of("XObject")).entries()][0][1]}}));
+      ok(await nPics((await E.pdeBake(L, await u.save({useObjectStreams: false}), [del])).bytes) === 0, "a picture only a shared list still names goes too");
+      // an object too damaged to read keeps what it points to
+      const v = await L.PDFDocument.load(await pics()), kept = v.context.register(v.context.stream("KEPTSTREAM")), bad = v.context.register(L.PDFInvalidObject.of(new Uint8Array(Buffer.from(`<< /A ${kept.objectNumber} 0 R /B ( `)))); v.catalog.set(L.PDFName.of("PieceBad"), bad);
+      const before = [kept, bad].every(r => v.context.lookup(r)); await ES.pdeSweep(L, v); ok(before && [kept, bad].every(r => v.context.lookup(r)), "something damaged is kept as it was, with what it points to");
+    }
 
     // tagged PDFs: the second copy of the words, in the page, in its lists and in the reading order
     const tagged = pdf("/Span <</MCID 0 /ActualText (SECRETWORD)>> BDC BT /F1 14 Tf 72 700 Td (SECRETWORD) Tj ET EMC /P /MC1 BDC BT /F1 14 Tf 72 600 Td (Stays here) Tj ET EMC", {page: " /StructParents 0", objs: [
@@ -534,6 +550,51 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     ok(/Page 1\|RIGHT 5\|LEFT 0\|LEFT 8$/.test(await read(o1, false)) && /^A Title Across\|LEFT 0\|left line 1\|.*left line 7\|LEFT 8\|right line 0\|.*right line 4\|RIGHT 5\|right line 6\|.*Page 1$/.test(got), "lines edited in a file saved before this are read where they are: " + got);
     ok(/^A New Title\|left line 0/.test(await read(await old([was(200, 740, 130, "A New Title", 18)]))), "an edited title too");
     ok(/Page 1\|my own note$/.test(await read(await old([{k: "n", p: 1, o: [420, 200], r: 0, fs: 12, f: "h", t: "my own note"}]))) && await read(tb) === await read(tb, false), "a note put in an empty part of the page, and pages nobody edited, are left as they are");
+  }
+
+  /* What was taken out is out of the file, not just off the page: every object and every stream of the saved file is read for it */
+  {
+    const N = L.PDFName.of, opts = x => Object.assign({fonts: {}, images: {}, annots: []}, x);
+    const inside = async (bytes, words) => {
+      const d = await L.PDFDocument.load(bytes, {updateMetadata: false}); let all = "";
+      for (const [, o] of d.context.enumerateIndirectObjects()) {
+        all += o.toString() + "\n"; const walk = v => { if (v instanceof L.PDFString || v instanceof L.PDFHexString) all += v.decodeText() + "\n"; else if (v instanceof L.PDFDict) v.values().forEach(walk); else if (v instanceof L.PDFArray) v.asArray().forEach(walk); else if (v && v.dict instanceof L.PDFDict) walk(v.dict); }; walk(o);
+        if (o instanceof L.PDFRawStream) { let b = o.contents; try { b = L.decodePDFRawStream(o).decode(); } catch (e) {} const t = dec(b); all += t + "\n" + t.replace(/<([0-9a-fA-F\s]+)>/g, (m, h) => dec(Buffer.from(h.replace(/\s/g, ""), "hex"))) + "\n"; }
+      }
+      return words.filter(w => all.includes(w));
+    };
+    const raw = pdf("BT /F1 12 Tf 72 700 Td (Student 20417733) Tj 0 -40 Td (Grade was C minus) Tj 0 -40 Td (Everything else) Tj ET", {page: " /Thumb 7 0 R", objs: ["<< /Length 11 >>\nstream\nold-picture\nendstream"]}), it = await textOf(raw), at = w => it.find(i => i.s.includes(w));
+    const es = () => [{k: "w", p: 1, o: [at("Student").x - 1, at("Student").y - 3], r: 0, w: at("Student").w + 2, h: 15, bg: "#ffffff"}, region(at("Grade"), {t: "Grade was B"})];
+    ok((await inside(raw, ["20417733", "C minus", "old-picture"])).length === 3, "the check finds what's in a file before it's edited");
+    const a = await E.pdeBake(L, raw, es(), opts()), left = await inside(a.bytes, ["20417733", "C minus", "old-picture"]);
+    ok(!left.length && a.report.swept && !a.report.left && (await inside(a.bytes, ["Everything else"])).length === 1, "White-Out and Edit Text: the words are gone from the saved file, and the page's old thumbnail with them: " + left.join());
+    ok(!(await inside((await E.pdeBake(L, raw, es(), opts({flatten: true, compress: true}))).bytes, ["20417733", "C minus"])).length, "and from a locked, smaller copy");
+    ok(!(await L.PDFDocument.load(a.bytes)).catalog.get(N("AcroForm")), "a PDF with no form isn't given one");
+
+    // words in groups (a letterhead two pages share, and a group in a group), with one list of resources for the whole file
+    const d = await L.PDFDocument.create(), X = d.context, font = X.register(X.obj({Type: "Font", Subtype: "Type1", BaseFont: "Helvetica", Encoding: "WinAnsiEncoding"}));
+    const grp = (t, more, m) => { const s = X.stream(t, Object.assign({Type: "XObject", Subtype: "Form", BBox: [0, 0, 612, 792], Resources: Object.assign({Font: {F9: font}}, more || {})}, m ? {Matrix: m} : {})); return X.register(s); };
+    const head = grp("BT /F9 12 Tf 72 740 Td (Shared SECRET-A) Tj ET"), inner = grp("BT /F9 12 Tf 0 0 Td (Inner SECRET-B) Tj ET", null, [1, 0, 0, 1, 72, 600]), outer = grp("q 1 0 0 1 0 -20 cm /In Do Q BT /F9 12 Tf 72 500 Td (Outer stays) Tj ET", {XObject: {In: inner}});
+    const res = X.register(X.obj({Font: {F1: font}, XObject: {Hd: head, Ou: outer}}));
+    for (const t of ["/Hd Do /Ou Do", "/Hd Do", ""]) { const pg = d.addPage([612, 792]); pg.node.set(N("Resources"), res); pg.node.set(N("Contents"), X.register(X.stream(t + " BT /F1 12 Tf 72 400 Td (Body) Tj ET"))); }
+    const gb = await d.save({useObjectStreams: false}), gi = await textOf(gb), g = w => gi.find(i => i.s.includes(w)), hide = (w, p) => ({k: "w", p, o: [g(w).x - 1, g(w).y - 3], r: 0, w: g(w).w + 2, h: 15, bg: "#ffffff"});
+    const g1 = await E.pdeBake(L, gb, [hide("SECRET-B", 1), region(g("SECRET-A"), {t: "New head"})], opts()), t1 = (await textOf(g1.bytes)).map(i => i.s).join("|");
+    ok(g1.report.covered === 0 && g1.report.kept === 1 && /New head/.test(t1) && /Outer stays/.test(t1) && !/SECRET/.test(t1), "words in a group are edited in the group's own font, and what's beside them stays: " + t1);
+    ok((await inside(g1.bytes, ["SECRET-A", "SECRET-B"])).join() === "SECRET-A", "a group another page also draws is left alone there, and nothing is left of the one only this page drew");
+    const g2 = await E.pdeBake(L, gb, [hide("SECRET-B", 1), hide("SECRET-A", 1), hide("SECRET-A", 2)], opts()); ok(!(await inside(g2.bytes, ["SECRET-A", "SECRET-B"])).length && (await L.PDFDocument.load(g2.bytes)).getPageCount() === 3, "taken out on both pages, it's gone");
+
+    // a tagged PDF has its words a second time, for copying and screen readers; its bookmarks and attachments aren't touched
+    const q = await L.PDFDocument.create(), Q = q.context, qf = Q.register(Q.obj({Type: "Font", Subtype: "Type1", BaseFont: "Helvetica"})), qp = q.addPage([612, 792]); await q.attach(Buffer.from("attached words"), "data.txt");
+    const list = Q.register(Q.obj({MCID: 1, ActualText: L.PDFString.of("SECRET-D list")})); qp.node.set(N("Resources"), Q.obj({Font: {F1: qf}, Properties: {MC1: list}})); qp.node.set(N("StructParents"), Q.obj(0));
+    qp.node.set(N("Contents"), Q.register(Q.stream("/Span <</MCID 0 /ActualText (SECRET-C twice)>> BDC BT /F1 12 Tf 72 680 Td (SECRET-C twice) Tj ET EMC /P /MC1 BDC BT /F1 12 Tf 72 660 Td (SECRET-D list) Tj ET EMC /P <</MCID 2 /ActualText (Kept words)>> BDC BT /F1 12 Tf 72 640 Td (Kept words) Tj ET EMC")));
+    const root = Q.register(Q.obj({Type: "StructTreeRoot"})), kids = ["SECRET-C twice", "SECRET-D list", "Kept words"].map((t, i) => Q.register(Q.obj({Type: "StructElem", S: "P", P: root, Pg: qp.ref, K: i, ActualText: L.PDFString.of(t)}))); Q.lookup(root).set(N("K"), Q.obj(kids)); Q.lookup(root).set(N("ParentTree"), Q.obj({Nums: [0, kids]})); q.catalog.set(N("StructTreeRoot"), root);
+    q.catalog.set(N("Outlines"), Q.register(Q.obj({Type: "Outlines", Count: 0})));
+    const qb = await q.save({useObjectStreams: false}), qi = await textOf(qb), qh = w => { const i = qi.find(z => z.s.includes(w)); return {k: "w", p: 1, o: [i.x - 1, i.y - 3], r: 0, w: i.w + 2, h: 15, bg: "#ffffff"}; };
+    const q1 = await E.pdeBake(L, qb, [qh("SECRET-C"), qh("SECRET-D")], opts()), qd = await L.PDFDocument.load(q1.bytes); ok(!(await inside(q1.bytes, ["SECRET-C", "SECRET-D"])).length && (await inside(q1.bytes, ["Kept words", "attached words"])).length === 2, "the second copy of the words in a tagged PDF goes too, and nobody else's");
+    ok(["StructTreeRoot", "Outlines", "Names"].every(k => qd.catalog.get(N(k))), "its tags, bookmarks and attachment are still there");
+    // letters in a font whose codes can't be read: covered, and the report says they're still inside
+    const odd = pdf("BT /F3 12 Tf 72 700 Td <00410042> Tj ET"), od = await L.PDFDocument.load(odd); od.getPage(0).node.Resources().lookup(N("Font")).set(N("F3"), od.context.obj({Type: "Font", Subtype: "Type0", BaseFont: "Odd", Encoding: "UniJIS-UCS2-H", DescendantFonts: [{Type: "Font", Subtype: "CIDFontType0", BaseFont: "Odd", DW: 1000, CIDSystemInfo: {Registry: L.PDFString.of("Adobe"), Ordering: L.PDFString.of("Japan1"), Supplement: 2}}]}));
+    const o1 = await E.pdeBake(L, await od.save(), [{k: "w", p: 1, o: [70, 695], r: 0, w: 60, h: 20, bg: "#ffffff"}], opts()); ok(o1.report.left === 2, "letters that can't be taken out are counted, so saving can say so");
   }
   {
     // a table's top edge isn't a blank line; the empty cells under it still are, and so is a plain line

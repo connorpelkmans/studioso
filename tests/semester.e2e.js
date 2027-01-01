@@ -35,7 +35,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     }, [opts.seed || null, opts.clear || []]);
     return ctx;
   };
-  const open = async ctx => { const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message)); page.on("console", m => { if (m.type() === "error") page.errs.push(m.text()); }); await page.goto(base); await page.waitForSelector("#view", {state: "attached"}); await page.waitForFunction(() => window.SBSEM && window.SBEST && window.SBCAPTURE); await page.waitForTimeout(400); return page; };
+  // (tests/pw.js keeps every test off the live server, so those calls failing is expected)
+  const open = async ctx => { const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message)); page.on("console", m => { if (m.type() === "error" && !(/Failed to load resource/.test(m.text()) && /\.supabase\.co\//.test((m.location() || {}).url || ""))) page.errs.push(m.text()); }); await page.goto(base); await page.waitForSelector("#view", {state: "attached"}); await page.waitForFunction(() => window.SBSEM && window.SBEST && window.SBCAPTURE); await page.waitForTimeout(400); return page; };
   const ls = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("coursework:v2") || "{}"));
   const noOverflow = async (page, what) => { const o = await page.evaluate(() => { const d = document.querySelector("#dlg"), b = document.querySelector("#dlg .sheet-body"); return {page: document.documentElement.scrollWidth - document.documentElement.clientWidth, dlg: d ? d.scrollWidth - d.clientWidth : 0, body: b ? b.scrollWidth - b.clientWidth : 0}; }); ok(o.page <= 0 && o.dlg <= 0 && o.body <= 0, `no horizontal overflow ${what} (${JSON.stringify(o)})`); };
   const step = page => page.evaluate(() => (document.querySelector(".sem-st[aria-current=step]") || {}).dataset.id);

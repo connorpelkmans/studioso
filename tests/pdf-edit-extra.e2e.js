@@ -200,6 +200,8 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     /* Recognize Text */
     await page.mouse.click(400, 400); await page.waitForTimeout(300);
     await tool("ocr"); await page.waitForSelector('[data-act="pde-ocr-go"]');
+    ok(await page.evaluate(() => document.querySelector('input[name="pdeOcrBy"]:checked').value === "here" && document.querySelector("#pdeOcrAi").hidden && document.querySelector("#pdeOcrGo").textContent.trim() === "Recognize Text"), "with AI set up too, this device is still what reads the page unless you pick the AI");
+    await page.click('input[name="pdeOcrBy"][value="ai"]');
     const note = await page.locator(".pde-ai-note").textContent();
     ok(/pictures of your pages are sent to Google/.test(note) && /Nothing else from this file is sent/.test(note), "before anything is sent, it says pictures of the pages go to Google, and nothing else");
     // (the app's companion may chat with the AI on its own; only requests with a page in them count here)
