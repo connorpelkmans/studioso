@@ -56,7 +56,8 @@ const ESSAY = `<html><body style="margin:96px;font-family:'Times New Roman',Time
     }, word);
     const clickWord = async word => { const p = await wordAt(word); assert(p, "on the page: " + word); await page.mouse.click(p.x, p.y); await page.waitForTimeout(450); };
     const selectInEditor = word => page.evaluate(word => {
-      const t = document.querySelector(".pde-e.editing .pde-t"), tn = t.firstChild, i = tn.textContent.indexOf(word), r = document.createRange();
+      const t = document.querySelector(".pde-e.editing .pde-t"), w = document.createTreeWalker(t, 4), r = document.createRange(); let tn, i = -1; while ((tn = w.nextNode()) && (i = tn.data.indexOf(word)) < 0);
+      if (i < 0) return false;   // (its words are in pieces where some are in italics)
       r.setStart(tn, i); r.setEnd(tn, i + word.length); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return i >= 0;
     }, word);
     const S = () => page.evaluate(() => { const s = window.__sbProStudy.pde(); return {on: s.on, tool: s.tool, sel: s.sel, lineOnly: !!s.lineOnly, k: s.ed && s.ed.e.k, t: s.ed && s.ed.e.t, open: dlg.open, hist: ((s.hist || {}).undo || []).map(x => x.label), findAt: s.find && s.find.at}; });
@@ -84,7 +85,8 @@ const ESSAY = `<html><body style="margin:96px;font-family:'Times New Roman',Time
     ok(s.k === "p" && /^In F\. Scott Fitzgerald's The Great Gatsby, the green light/.test(s.t) && /how far away it remains\.$/.test(s.t), "a double-spaced paragraph opens whole, with a space on each side of its italic title: " + s.t);
     ok(e0.ind > 25 && e0.ind < 45 && e0.lh > e0.fs * 1.7 && e0.n >= 3, "it knows its first-line indent and its line spacing: " + JSON.stringify(e0));
     ok(Array.isArray(e0.runs) && e0.runs.some(r => r[1] === 1) && e0.sty >= 2, "and which of its words are italic");
-    ok(/italics/.test(await msg()), "the bar says the italics come back when the edit is finished: " + await msg());
+    const slant = await page.evaluate(() => [...document.querySelectorAll(".pde-e.editing .pde-t span")].filter(x => getComputedStyle(x).fontStyle === "italic").map(x => x.textContent).join(" "));
+    ok(/Great/.test(slant) && /Gatsby/.test(slant) && !/green/.test(slant), "its title is in italics while it's typed in: " + slant);
     await selectInEditor("simple symbol of hope"); await page.keyboard.type("plain emblem of optimism and of the future that Gatsby wants"); await page.keyboard.press("Control+Enter"); await page.waitForTimeout(500);
     let ed = (await edits())[0];
     ok(ed && ed.k === "p" && ed.ind > 25 && ed.runs && /emblem of optimism/.test(ed.t), "the changed paragraph keeps its indent and its italics: " + JSON.stringify(ed && {k: ed.k, ind: ed.ind, runs: ed.runs}));

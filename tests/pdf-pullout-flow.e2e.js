@@ -71,9 +71,21 @@ async function columns(){
     // a heading that would be the last line on its page goes over with its text (section 1 from line 5 pushes it down)
     const C = await pull("f1", "Intro line 12 about looking", "Daily line 30 about looking after a kitten at home.", "heads");
     ok(C.every(p => !/^\d\. /.test(p.lines[p.lines.length - 1].t)), "no page ends on a heading: " + C.map(p => p.lines[p.lines.length - 1].t.slice(0, 22)).join(" | "));
-    // columns can't be run together: the first page's part moves up, the rest stays as it is
-    const D = await pull("f2", "Left 1.20 words", "Right 2.36 words of a paper in columns", "columns");
-    ok(D.length === 2 && D[0].lines[0].y > 700 && D[1].lines.length === 72 && !all(D).some(t => /Left 1\.5 /.test(t)), `a paper in columns: its first page's part moves up (${D[0].lines[0].y}), the other pages stay as they were`);
+    // a paper in columns: down the left one, then the right one, page after page, with every line there once
+    const D = await pull("f2", "Left 1.20 words", "Right 2.36 words of a paper in columns", "columns"), want = [["Left 1", 20], ["Right 1", 1], ["Left 2", 1], ["Right 2", 1]].flatMap(([c, k]) => Array.from({length: 37 - k}, (_, j) => `${c}.${k + j} words of a paper in columns`));
+    ok(D[0].lines[0].y > 700 && all(D).join("|") === want.join("|"), `a paper in columns: moved up (${D[0].lines[0].y}) and read down each column, all ${want.length} lines once (${all(D).length})`);
+    const D1 = await pull("f2", "Left 1.20 words", "Right 1.4 words of a paper in columns", "columns-short");
+    ok(all(D1).length === 21 && /^Left 1\.20 /.test(all(D1)[0]) && /^Right 1\.4 /.test(all(D1)[20]), `a part that starts low in one column and ends high in the next has its words (${all(D1).length} lines)`);
+    // ending at a heading takes its section too, not the heading alone
+    const E2 = await pull("f1", "2. The transition to nursing school", "3. Daily foundations", "section");
+    ok(/^Daily line 42 /.test(all(E2).pop()) && !all(E2).some(t => /^4\. The end/.test(t)), "“to” a heading goes through its section: ends at " + all(E2).pop().slice(0, 20));
+    // asked for in words: a heading with "to" in it, and its numbered sections in the list
+    await page.evaluate(() => SBPDE.openTool("f1", "split")); await page.waitForSelector("#pdeSpQ"); await page.waitForFunction(() => !document.querySelector("#pdeSpChMsg .ai-spin"));
+    const secs = await page.$$eval("#pdeSpCa option", o => o.map(x => x.textContent.trim()));
+    ok(secs.length === 4 && /^2\. The transition/.test(secs[1]), "numbered headings are its sections: " + secs.join(" | "));
+    await page.fill("#pdeSpQ", "from The transition to nursing school to Daily foundations"); await page.press("#pdeSpQ", "Enter"); await page.waitForTimeout(900);
+    const q = await page.evaluate(() => [document.querySelector("#pdeSpTa").value, document.querySelector("#pdeSpTb").value, document.querySelector("#pdeSpMsg").textContent]);
+    ok(q[0] === "The transition to nursing school" && q[1] === "Daily foundations" && !/Couldn/.test(q[2]), "a heading with “to” in it is read whole: " + q.join(" / "));
     ok(!errs.length, "no errors " + errs.join(" | "));
     console.log(`\npdf-pullout-flow: ${n} checks passed`);
   } finally { await browser.close(); server.close(); }

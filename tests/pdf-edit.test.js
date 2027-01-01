@@ -535,5 +535,25 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     ok(/^A New Title\|left line 0/.test(await read(await old([was(200, 740, 130, "A New Title", 18)]))), "an edited title too");
     ok(/Page 1\|my own note$/.test(await read(await old([{k: "n", p: 1, o: [420, 200], r: 0, fs: 12, f: "h", t: "my own note"}]))) && await read(tb) === await read(tb, false), "a note put in an empty part of the page, and pages nobody edited, are left as they are");
   }
+  {
+    // a table's top edge isn't a blank line; the empty cells under it still are, and so is a plain line
+    const line = (x0, y0, x1, y1) => `${x0} ${y0} m ${x1} ${y1} l S`, t0 = [[500, 72], [470, 72], [440, 72]].map(([y, x]) => line(x, y, x + 300, y)).concat([72, 222, 372].map(x => line(x, 440, x, 500)), line(72, 300, 300, 300)).join("\n");
+    const split = t0.replace("72 500 m 372 500 l S", line(72, 500, 222, 500) + "\n" + line(222, 500, 372, 500)).replace("72 470 m 372 470 l S", line(72, 470, 222, 470) + "\n" + line(222, 470, 372, 470)).replace("72 440 m 372 440 l S", line(72, 440, 222, 440) + "\n" + line(222, 440, 372, 440));
+    const it = (str, x, y) => ({str, o: [x, y], w: str.length * 6, fs: 12, r: 0}), got = ES.pdeDetectFields(Buffer.from(split, "latin1"), [it("Sign", 78, 480), it("Value", 228, 480), it("Pulse", 78, 450)]);
+    ok(got.length === 2 && got[0].x === 222 && got[0].y === 441 && got[1].y === 301, "no field above a table, one in its empty cell, one on a blank line: " + JSON.stringify(got.map(f => [f.x, f.y])));
+  }
+  {
+    // a font whose letters are numbered in turn (LibreOffice): code 32 is its "I", not a space, so justifying doesn't pull "It" apart
+    const d = await L.PDFDocument.create(), pg = d.addPage([612, 792]), N = L.PDFName.of, abc = ["space", ..."abcdefghijklmnopqrstuvwxyz".split(""), "T", "period", "N", "A", "S", "I"].map((g, k) => [g, k < 31 ? k + 1 : 32]);
+    const code = new Map(abc.map(([g, c]) => [g === "space" ? " " : g === "period" ? "." : g, c])), uni = abc.map(([g, c]) => `<${c.toString(16).padStart(2, "0")}> <${(g === "space" ? " " : g === "period" ? "." : g).charCodeAt(0).toString(16).padStart(4, "0")}>`);
+    const font = d.context.obj({Type: "Font", Subtype: "Type1", BaseFont: "Helvetica", FirstChar: 1, LastChar: 32, Widths: Array(32).fill(500)});
+    font.set(N("Encoding"), d.context.obj({Type: "Encoding", Differences: [1, ...abc.map(([g]) => N(g))]})); font.set(N("ToUnicode"), d.context.register(d.context.flateStream(`begincmap 1 begincodespacerange <00> <FF> endcodespacerange ${uni.length} beginbfchar ${uni.join("\n")} endbfchar endcmap`)));
+    const hex = t => "<" + [...t].map(c => code.get(c).toString(16).padStart(2, "0")).join("") + ">", L1 = "This is so. It begins at home and", L2 = "it goes on.";
+    pg.node.set(N("Resources"), d.context.obj({Font: {F1: d.context.register(font)}})); pg.node.set(N("Contents"), d.context.register(d.context.flateStream(`BT /F1 12 Tf 72 700 Td ${hex(L1)} Tj 0 -15 Td ${hex(L2)} Tj ET`)));
+    const ln = (t, y) => ({o: [72, y], w: t.length * 6, y0: -2.6, y1: 10.8, old: t}), W = L1.length * 6 + 20, t = "This is so. It begins at a home and it goes on.";
+    const r = await E.pdeBake(L, await d.save(), [{id: "i", p: 1, k: "p", o: [72, 700], r: 0, lines: [ln(L1, 700), ln(L2, 685)], W, lh: 15, al: "j", fs: 12, s0: 12, f: "h", b: 0, i: 0, c: "#000000", bg: "#ffffff", old: L1 + " " + L2, t}], {fonts: {}, images: {}, annots: []});
+    const ops = dec(E.pdePage(L, await L.PDFDocument.load(r.bytes), 1).content), edit = ops.slice(ops.indexOf("/SBEdit")), I = "2015"; // "I" then "t"
+    ok(/\] TJ/.test(edit) && / -?[\d.]+ </.test(edit) && edit.replace(/[<>]/g, "").includes(I), "a justified line keeps “It” together when code 32 is a letter: " + (/\[<.*?TJ/.exec(edit) || [""])[0].slice(0, 90));
+  }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error("FAIL:", e && e.stack || e); process.exit(1); });
