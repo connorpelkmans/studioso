@@ -82,7 +82,17 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.fill("#fcFront", "Golgi"); await page.fill("#fcBack", "Packages proteins"); await page.keyboard.press("Control+Enter");
       await page.waitForFunction(() => state.decks.d1.cards.length === 4);
       ok(true, "Ctrl + Enter adds another card");
-      await page.click('#dlg [data-act="close"]');
+      // closed in the same moment as the save, before any timer can run
+      const quick = await page.evaluate(() => {
+        const f = document.querySelector("#fcFront"), b = document.querySelector("#fcBack"); f.value = "Vacuole"; b.value = "Stores water";
+        const key = () => b.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", ctrlKey: true, bubbles: true, cancelable: true})); key();
+        const r = {n: state.decks.d1.cards.length, left: f.value + b.value, focus: document.activeElement === f}; key(); r.twice = state.decks.d1.cards.length;
+        document.querySelector('#dlg [data-act="close"]').click(); r.open = document.querySelector("#dlg").open; r.ask = /Discard Changes/.test([...document.querySelectorAll("dialog[open]")].map(d => d.textContent).join(" ")); return r; });
+      ok(quick.n === 5 && !quick.left && quick.focus && quick.twice === 5, "a saved card leaves the form at once, so a second Ctrl + Enter doesn't add it twice: " + JSON.stringify(quick));
+      ok(!quick.open && !quick.ask, "closing right after adding a card doesn't ask to discard it");
+      await page.evaluate(() => document.querySelector("#fab").click()); await page.waitForSelector("#dlg[open] #fcFront"); await page.fill("#fcFront", "Half a card, not added yet"); await page.fill("#fcBack", "Still writing this side"); await page.click('#dlg [data-act="close"]');
+      await page.getByText("Discard Changes?").waitFor({timeout: 5000}); ok(true, "a card you haven't added still asks first");
+      await page.getByRole("button", {name: "Discard", exact: true}).click(); await page.waitForFunction(() => !document.querySelector("#dlg").open);
       ok(await page.locator('.deck-head [data-act="fc-quiz"]').count() === 1 && await page.locator('.aiq-sec [data-act="ai-quiz-start"], .aiq-sec [data-act="fc-case"]').count() === 0, "a deck keeps Make a Quiz, and lists no quizzes of its own");
       await page.evaluate(() => document.querySelector('.deck-head [data-act="fc-quiz"]').click()); await page.waitForSelector('#dlg[open] input[name="qname"]');
       await page.fill('#dlg input[name="qname"]', "Cell Quiz"); await page.click("#dlg [data-submit]");

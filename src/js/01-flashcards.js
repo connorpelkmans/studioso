@@ -1599,7 +1599,8 @@ document.addEventListener("submit", e => {
     if (!front || !back) { toast(front ? "Add the back of the card" : "Add the front of the card"); (front ? $("#fcBack") : $("#fcFront")).focus(); return; }
     const nd = clone(d); nd.cards.push({id: uid(), front, back, box: 0, due: "", seen: 0, right: 0, wrong: 0}); nd.updated = Date.now();
     saveDeck(nd, "Card added");
-    setTimeout(() => { const f = $("#fcFront"); if (f) { f.value = ""; $("#fcBack").value = ""; f.focus(); } }, 30);
+    // cleared right away: a saved card's words left in the form would look unsaved if it's closed now, or be added again by a second Ctrl+Enter
+    { const f = $("#fcFront"); if (f) { f.value = ""; $("#fcBack").value = ""; f.focus(); } }
   }
   if (e.target.id === "qForm") { e.preventDefault(); const v = $("#qWritten").value; if (!v.trim()) { $("#qWritten").focus(); return; }
     const f = ui.fc, q = f && f.qs[f.i]; if (!q || f.grading) return;
