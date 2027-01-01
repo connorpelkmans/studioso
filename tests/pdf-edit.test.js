@@ -318,6 +318,54 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   const tO2 = await textOf(rO2.bytes), gO2 = tO2.find(i => /GRADED/.test(i.s));
   ok(gO2 && gO2.x > 60 && gO2.x < 80 && gO2.y > 300 && gO2.y < 350, "a saved stamp moves to its new place: " + JSON.stringify(gO2));
   ok(!tO2.some(i => /Hello there/.test(i.s)) && tO2.some(i => /Under the stamp/.test(i.s)), "a saved text box taken out is gone, and what was under the stamp shows (nothing was covered)");
+
+  /* What's taken out is gone from the saved file itself, not only from the page (a PDF keeps what nothing uses any more unless it's cleared out) */
+  {
+    const zlib = require("zlib");
+    // every stream in a file unpacked, with the rest of its bytes: whether a word is anywhere inside, as letters, hex or UTF-16
+    const inside = (u8, word) => {
+      const buf = Buffer.from(u8), all = [dec(u8)]; let k = 0;
+      while ((k = buf.indexOf("stream", k)) >= 0) { let s = k + 6; if (buf[s] === 13) s++; if (buf[s] === 10) s++; const e = buf.indexOf("endstream", s); if (e < 0) break; try { all.push(zlib.inflateSync(buf.subarray(s, e), {finishFlush: zlib.constants.Z_SYNC_FLUSH}).toString("latin1")); } catch (err) {} k = e + 9; }
+      const hex = Buffer.from(word, "latin1").toString("hex"), wide = [...word].map(c => c.charCodeAt(0).toString(16).padStart(4, "0")).join("");
+      return all.some(t => t.includes(word) || t.toLowerCase().includes(hex) || t.toLowerCase().includes(wide));
+    };
+    const make = async (objectStreams, same) => { const d = await L.PDFDocument.create(), f = await d.embedFont(L.StandardFonts.Helvetica), a = d.addPage([612, 792]), b = d.addPage([612, 792]); a.drawText("SECRETWORD", {x: 72, y: 700, size: 14, font: f}); a.drawText("Stays here", {x: 72, y: 600, size: 14, font: f}); b.drawText("Page two", {x: 72, y: 700, size: 14, font: f});
+      if (same) { await d.flush(); b.node.set(L.PDFName.of("Contents"), a.node.get(L.PDFName.of("Contents"))); } return d.save({useObjectStreams: objectStreams}); };
+    const wo = {id: "w", k: "w", p: 1, o: [70, 695], r: 0, w: 200, h: 20, bg: "#ffffff"};
+    for (const os of [false, true]) {
+      const b = await make(os), it = (await textOf(b)).find(i => i.s === "SECRETWORD");
+      ok(inside(b, "SECRETWORD"), "(the word is found in the file before)");
+      for (const [what, e] of [["White-Out", wo], ["Edit Text", region(it, {id: "t", t: "Hello"})]]) for (const o of [{}, {compress: 100, recode: async () => null}, {flatten: true}]) {
+        const r = await E.pdeBake(L, b, [e], o), tx = (await textOf(r.bytes)).map(i => i.s).join("|"), d = await L.PDFDocument.load(r.bytes);
+        ok(!inside(r.bytes, "SECRETWORD") && /Stays here/.test(tx) && d.getPageCount() === 2 && !r.report.hidden, `${what} takes the words out of the file for good (${Object.keys(o)[0] || "plain"}): ${tx}`);
+      }
+    }
+    const sh = await E.pdeBake(L, await make(false, true), [wo]), shD = await pdfjs.getDocument({data: sh.bytes.slice(), verbosity: 0}).promise;
+    ok((await (await shD.getPage(2)).getTextContent()).items.some(i => i.str === "SECRETWORD"), "a page that shares its content with the changed one keeps its words");
+    // a file an older version saved, with the old words still inside, is cleared out by its next save
+    const oldD = await L.PDFDocument.load(await make(false)); oldD.context.register(oldD.context.flateStream("BT (LEFTOVER) Tj ET")); const oldB = await oldD.save({useObjectStreams: false});
+    ok(inside(oldB, "LEFTOVER") && !inside((await E.pdeBake(L, oldB, [{id: "n", k: "n", p: 1, o: [72, 300], fs: 12, t: "New"}])).bytes, "LEFTOVER"), "leftovers from an earlier save go too");
+
+    // pictures: taken out or swapped, they're gone; one another page or place still draws stays
+    const png = (r, g, b) => { const raw = Buffer.from([0, r, g, b]), crc = x => { let c = ~0; for (const v of x) { c ^= v; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; }, ch = (t, d) => { const body = Buffer.concat([Buffer.from(t), d]), l = Buffer.alloc(4), c = Buffer.alloc(4); l.writeUInt32BE(d.length); c.writeUInt32BE(crc(body)); return Buffer.concat([l, body, c]); }, hd = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]); return new Uint8Array(Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch("IHDR", hd), ch("IDAT", zlib.deflateSync(raw)), ch("IEND", Buffer.alloc(0))])); };
+    const pics = async (twoPages, shared) => { const d = await L.PDFDocument.create(), im = await d.embedPng(png(1, 2, 3)), a = d.addPage([612, 792]), b = d.addPage([612, 792]); a.drawImage(im, {x: 50, y: 50, width: 100, height: 100}); if (twoPages) b.drawImage(im, {x: 50, y: 50, width: 100, height: 100}); if (shared) b.node.set(L.PDFName.of("Resources"), a.node.get(L.PDFName.of("Resources"))); return d.save({useObjectStreams: false}); };
+    const nPics = async u8 => (await L.PDFDocument.load(u8)).context.enumerateIndirectObjects().filter(([, o]) => o.dict && o.dict.get(L.PDFName.of("Subtype")) === L.PDFName.of("Image")).length, del = {id: "x", k: "x", p: 1, i: 0, del: true};
+    ok(await nPics(await pics()) === 1 && await nPics((await E.pdeBake(L, await pics(), [del])).bytes) === 0, "a picture taken out is gone from the file");
+    ok(await nPics((await E.pdeBake(L, await pics(false, true), [del])).bytes) === 0, "also when another page's list names it without drawing it");
+    ok(await nPics((await E.pdeBake(L, await pics(true), [del])).bytes) === 1, "a picture another page still shows stays");
+    ok(await nPics((await E.pdeBake(L, await pics(), [{id: "x", k: "x", p: 1, i: 0, img: "q"}], {images: {q: {bytes: png(9, 9, 9), type: "png"}}})).bytes) === 1, "a swapped picture leaves only the new one");
+    const hid = await E.pdeBake(L, await pics(), [{id: "w", k: "w", p: 1, o: [60, 60], r: 0, w: 30, h: 10, bg: "#ffffff"}]), clear = await E.pdeBake(L, await pics(), [{id: "w", k: "w", p: 1, o: [300, 300], r: 0, w: 30, h: 10, bg: "#ffffff"}]);
+    ok(hid.report.hidden === 1 && clear.report.hidden === 0, "covering part of a picture is reported as hidden, not removed");
+
+    // tagged PDFs: the second copy of the words, in the page, in its lists and in the reading order
+    const tagged = pdf("/Span <</MCID 0 /ActualText (SECRETWORD)>> BDC BT /F1 14 Tf 72 700 Td (SECRETWORD) Tj ET EMC /P /MC1 BDC BT /F1 14 Tf 72 600 Td (Stays here) Tj ET EMC", {page: " /StructParents 0", objs: [
+      "<< /Type /StructTreeRoot /K 8 0 R /ParentTree << /Nums [0 [9 0 R 10 0 R]] >> >>", "<< /S /Document /P 7 0 R /K [9 0 R 10 0 R] >>",
+      "<< /S /Span /P 8 0 R /Pg 3 0 R /K 0 /ActualText (SECRETWORD) >>", "<< /S /P /P 8 0 R /Pg 3 0 R /K 1 /ActualText (KEPTTWIN) >>"]});
+    const tD = await L.PDFDocument.load(tagged); tD.catalog.set(L.PDFName.of("StructTreeRoot"), L.PDFRef.of(7)); tD.getPage(0).node.Resources().set(L.PDFName.of("Properties"), tD.context.obj({MC1: {MCID: 1}}));
+    const tB = await tD.save({useObjectStreams: false}), tR = await E.pdeBake(L, tB, [wo]), tP = E.pdePage(L, await L.PDFDocument.load(tR.bytes), 1);
+    ok(inside(tB, "SECRETWORD") && !inside(tR.bytes, "SECRETWORD") && inside(tR.bytes, "KEPTTWIN"), "a tagged PDF's second copy of the words goes too, and other tags keep theirs");
+    ok(/MCID 0/.test(dec(tP.content)) && /Stays here/.test((await textOf(tR.bytes)).map(i => i.s).join()), "the page's tags are still in place");
+  }
   const LCB = require("@cantoo/pdf-lib"), lockedB = await E.pdeProtect(LCB, rB4.bytes, {pw: "abc123", print: true, copy: false});
   let needsB = false; try { await pdfjs.getDocument({data: new Uint8Array(lockedB), verbosity: 0}).promise; } catch (e) { needsB = e.name === "PasswordException"; }
   ok(needsB, "a protected PDF needs its password to open");

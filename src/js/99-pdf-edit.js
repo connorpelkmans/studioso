@@ -353,10 +353,12 @@ const pdeLocal = (rg, x, y) => { const a = rg.r * Math.PI / 180, dx = x - rg.o[0
 function pdeInside(rg, x, y){ const [lx, ly] = pdeLocal(rg, x, y), tol = rg.tol || 0; return lx >= -tol && lx <= rg.w + tol && ly >= rg.y0 && ly <= rg.y1; }
 const pdeFmt = v => { const s = (Math.round(v * 10000) / 10000).toString(); return s === "-0" ? "0" : s; };
 const pdeHex = u8 => "<" + Array.from(u8, c => (c < 16 ? "0" : "") + c.toString(16)).join("") + ">";
+// The names a tag keeps a second copy of its words under
+const PDE_TWIN = ["ActualText", "Alt", "E"];
 // Takes the letters whose middle is inside a region out of the page's text, keeping every other letter exactly where it was.
 // Returns the new content, how many letters each region lost, and for each region the font, size and position its first letter had.
 function pdeStrip(bytes, regions, fontOf, dry){
-  const ops = pdeLex(bytes), hits = regions.map(() => 0), info = regions.map(() => null), swaps = [];
+  const ops = pdeLex(bytes), hits = regions.map(() => 0), info = regions.map(() => null), swaps = [], marked = [], told = new Set();
   let gs = {ctm: [1, 0, 0, 1, 0, 0], Tc: 0, Tw: 0, Th: 1, TL: 0, Ts: 0, Tr: 0, font: null, fs: 0, fill: "#000000"};
   const stack = []; let tm = [1, 0, 0, 1, 0, 0], tlm = tm, depth = 0, minDepth = 0;
   const nums = o => o.args.map(a => a && a.t === "#" ? a.v : NaN);
@@ -382,6 +384,7 @@ function pdeStrip(bytes, regions, fontOf, dry){
           { const emx = fs * th * (Math.hypot(m[0], m[1]) || 1); if (emx > 0) { const g = J.ex == null ? 0 : (lx - J.ex) / emx; if (!blank && J.n > 1 && g > 0.16 && g < 3 && !/[ ~]$/.test(J.seq)) { J.seq += "~"; J.gs += g; J.gn++; } J.ex = lx + (w0 * fs + gs.Tc) * emx / fs; } }
           // which letters are spaces, in the order they're drawn (" " a space, "x" any other letter)
           J.seq += blank ? " " : "x";
+          marked.forEach(x => { if (x) told.add(x); });
           // invisible text (a recognized scan) goes, but the picture of the words under it stays: it still counts as not taken out
           if (!blank && gs.Tr !== 3 && gs.Tr !== 7) hits[hit]++;
           if (keep.length) { out.push(Uint8Array.from(keep)); keep.length = 0; }
@@ -410,6 +413,9 @@ function pdeStrip(bytes, regions, fontOf, dry){
       case "rg": if (a.length === 3 && a.every(Number.isFinite)) gs.fill = pdeHexOf(a); break;
       case "k": if (a.length === 4 && a.every(Number.isFinite)) gs.fill = pdeHexOf([0, 1, 2].map(i => (1 - a[i]) * (1 - a[3]))); break;
       case "sc": case "scn": { const v = a.filter(Number.isFinite); if (v.length === 1) gs.fill = pdeHexOf([v[0], v[0], v[0]]); else if (v.length === 3) gs.fill = pdeHexOf(v); else if (v.length === 4) gs.fill = pdeHexOf([0, 1, 2].map(i => (1 - v[i]) * (1 - v[3]))); break; }
+      case "BMC": marked.push(null); break;
+      case "BDC": marked.push({o, tag: o.args[0] && o.args[0].t === "n" ? o.args[0].v : "Span", d: o.args[1] && o.args[1].t === "d" ? o.args[1].v : null, name: o.args[1] && o.args[1].t === "n" ? o.args[1].v : ""}); break;
+      case "EMC": marked.pop(); break;
       case "BT": tm = tlm = [1, 0, 0, 1, 0, 0]; break;
       case "Tf": { const nm = o.args[0] && o.args[0].t === "n" ? o.args[0].v : ""; gs.font = fontOf(nm); gs.fs = Number.isFinite(a[1]) ? a[1] : 0; break; }
       case "Tc": if (Number.isFinite(a[0])) gs.Tc = a[0]; break;
@@ -428,6 +434,10 @@ function pdeStrip(bytes, regions, fontOf, dry){
       case "TJ": if (o.args[0] && o.args[0].t === "a") show(o, o.args[0].v.map(x => x.t === "#" ? x.v : x.t === "s" ? x.v : null).filter(x => x != null)); break;
     }
   }
+  // tagged text can have its words written out a second time beside it, for screen readers and copying: those go with the letters
+  const idOf = d => d && d.MCID && d.MCID.t === "#" ? d.MCID.v : null, tags = [...told].map(x => ({id: idOf(x.d), name: x.name}));
+  if (!dry) for (const x of told) if (x.d && PDE_TWIN.some(k => x.d[k])) swaps.push({s: x.o.s, e: x.o.e, text: idOf(x.d) == null ? `/${x.tag} BMC` : `/${x.tag} <</MCID ${idOf(x.d)}>> BDC`});
+  swaps.sort((x, y) => x.s - y.s);
   let out = bytes;
   if (swaps.length) {
     const enc = new TextEncoder(), parts = []; let at = 0;
@@ -437,7 +447,7 @@ function pdeStrip(bytes, regions, fontOf, dry){
   }
   // how wide those gaps were on average, in ems: the space new words get in a font with no space letter
   info.forEach(I => { if (I && I.gn) I.sw = Math.max(0.18, Math.min(0.6, I.gs / I.gn)); });
-  return {bytes: out, hits, info, open: Math.max(0, depth - minDepth), under: -minDepth};
+  return {bytes: out, hits, info, tags, open: Math.max(0, depth - minDepth), under: -minDepth};
 }
 
 // A line's words as the PDF really has them: PDF.js puts a space where letters sit a little apart ("Summe r"), so a space
@@ -1220,6 +1230,85 @@ function pdeOurs(doc){
 // a PDF.js page's text (getTextContent) with edited words in their place. doc: the PDF it's a page of
 async function pdeTextOf(page, doc){ const tc = await page.getTextContent({includeMarkedContent: true}), old = await pdeOurs(doc); return {items: pdeInPlace(tc.items, old), styles: tc.styles, lang: tc.lang}; }
 
+/* Taking things out for good. A PDF keeps whatever was put in it, used or not, so words or pictures taken off a page would still be
+   inside the saved file for anyone who looks. These clear out what nothing uses any more */
+// the file's own name for a picture on a page (null for one kept some other way)
+function pdeXRef(L, doc, pg, name){ const at = v => v instanceof L.PDFRef ? doc.context.lookup(v) : v, xd = pg.res instanceof L.PDFDict ? at(pg.res.get(L.PDFName.of("XObject"))) : null, v = xd instanceof L.PDFDict ? xd.get(L.PDFName.of(name)) : null; return v instanceof L.PDFRef ? v : null; }
+// A tag's second copy of its words (ActualText, Alt) goes when its letters do: in the page's own lists, and in the reading order
+function pdeUntwin(L, doc, pg, tags){
+  const N = L.PDFName.of, at = v => v instanceof L.PDFRef ? doc.context.lookup(v) : v, dict = v => { v = at(v); return v instanceof L.PDFDict ? v : null; }, drop = (d, ks) => ks.forEach(k => d.delete(N(k)));
+  const props = pg.res instanceof L.PDFDict ? dict(pg.res.get(N("Properties"))) : null, ids = [];
+  for (const t of tags || []) {
+    let id = t.id; const d = t.name && props ? dict(props.get(N(t.name))) : null;
+    if (d) { drop(d, PDE_TWIN); const m = at(d.get(N("MCID"))); if (m instanceof L.PDFNumber) id = m.asNumber(); }
+    if (id != null) ids.push(id);
+  }
+  const sp = at(pg.node.get(N("StructParents"))), root = dict(doc.catalog.get(N("StructTreeRoot"))); if (!ids.length || !root || !(sp instanceof L.PDFNumber)) return;
+  // the page's pieces of the reading order, by number
+  let own = null; const seen = new Set(), todo = [dict(root.get(N("ParentTree")))];
+  while (todo.length && !own) {
+    const d = todo.pop(); if (!d || seen.has(d)) continue; seen.add(d);
+    const nums = at(d.get(N("Nums"))), kids = at(d.get(N("Kids")));
+    if (nums instanceof L.PDFArray) for (let i = 0; i + 1 < nums.size(); i += 2) { const k = at(nums.get(i)); if (k instanceof L.PDFNumber && k.asNumber() === sp.asNumber()) own = at(nums.get(i + 1)); }
+    if (kids instanceof L.PDFArray) kids.asArray().forEach(k => todo.push(dict(k)));
+  }
+  if (!(own instanceof L.PDFArray)) return;
+  for (const id of ids) {
+    let el = id < own.size() ? dict(own.get(id)) : null; const up = new Set();
+    for (; el && el !== root && !up.has(el); el = dict(el.get(N("P")))) { drop(el, up.size ? ["ActualText", "E"] : PDE_TWIN); up.add(el); }
+  }
+}
+// Whether a covered area is over a picture or a drawing of its own, which a cover only hides
+function pdeOverArt(L, doc, pg, content, rg){
+  const N = L.PDFName.of, at = v => v instanceof L.PDFRef ? doc.context.lookup(v) : v, xd = pg.res instanceof L.PDFDict ? at(pg.res.get(N("XObject"))) : null;
+  const nums = v => { v = at(v); return v instanceof L.PDFArray ? v.asArray().map(x => { x = at(x); return x instanceof L.PDFNumber ? x.asNumber() : NaN; }) : []; };
+  const boxOf = (m, x0, y0, x1, y1) => { const ps = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => pdeApply(m, x, y)), xs = ps.map(q => q[0]), ys = ps.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  const a = rg.r * Math.PI / 180, A = boxOf([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), rg.o[0], rg.o[1]], 0, rg.y0, rg.w, rg.y1);
+  let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
+  for (const o of pdeLex(content)) {
+    if (o.op === "q") st.push(ctm); else if (o.op === "Q") ctm = st.pop() || [1, 0, 0, 1, 0, 0];
+    else if (o.op === "cm") { const m = o.args.map(x => x && x.t === "#" ? x.v : NaN); if (m.length === 6 && m.every(Number.isFinite)) ctm = pdeMul(m, ctm); }
+    else if (o.op === "BI" || o.op === "Do") {
+      let m = ctm, b = [0, 0, 1, 1];
+      if (o.op === "Do") {
+        const x = o.args[0] && xd instanceof L.PDFDict ? at(xd.get(N(o.args[0].v))) : null; if (!x || !x.dict) continue;
+        if (x.dict.get(N("Subtype")) === N("Form")) { const bb = nums(x.dict.get(N("BBox"))), fm = nums(x.dict.get(N("Matrix"))); if (bb.length === 4 && bb.every(Number.isFinite)) b = bb; if (fm.length === 6 && fm.every(Number.isFinite)) m = pdeMul(fm, ctm); }
+      }
+      const B = boxOf(m, ...b); if (Math.min(A[2], B[2]) - Math.max(A[0], B[0]) > 0.5 && Math.min(A[3], B[3]) - Math.max(A[1], B[1]) > 0.5) return true;
+    }
+  }
+  return false;
+}
+// Pictures taken out (by their refs) leave the lists of pictures they're in, on every page that no longer draws them. A list a drawing
+// on the page borrows is left alone: what it uses can't be told from the page
+function pdeUnlist(L, doc, refs){
+  const N = L.PDFName.of, at = v => v instanceof L.PDFRef ? doc.context.lookup(v) : v, lists = new Map();
+  const xOf = res => { res = at(res); const xd = res instanceof L.PDFDict ? at(res.get(N("XObject"))) : null; return xd instanceof L.PDFDict ? xd : null; };
+  const listed = xd => xd.entries().filter(([, v]) => refs.has(v));
+  doc.getPages().forEach((page, i) => {
+    const xd = xOf(page.node.getInheritableAttribute(N("Resources"))); if (!xd || !listed(xd).length) return;
+    const l = lists.get(xd) || {used: new Set(), keep: false}; lists.set(xd, l);
+    pdeLex(pdePage(L, doc, i + 1).content).forEach(o => { if (o.op === "Do" && o.args[0] && o.args[0].t === "n") l.used.add(o.args[0].v); });
+    l.used.forEach(nm => { const x = at(xd.get(N(nm))); if (x && x.dict && x.dict.get(N("Subtype")) === N("Form") && !x.dict.get(N("Resources"))) l.keep = true; });
+  });
+  // (the lists pages are given by the group they're in, when every page has its own)
+  const groups = new Set(), walk = d => { d = at(d); if (!(d instanceof L.PDFDict) || d instanceof L.PDFPageLeaf || groups.has(d)) return; groups.add(d); const xd = xOf(d.get(N("Resources"))), ks = at(d.get(N("Kids"))); if (xd && !lists.has(xd)) lists.set(xd, {used: new Set(), keep: false}); if (ks instanceof L.PDFArray) ks.asArray().forEach(walk); };
+  walk(doc.catalog.get(N("Pages")));
+  for (const [xd, l] of lists) if (!l.keep) listed(xd).forEach(([k]) => { if (!l.used.has(k.decodeText())) xd.delete(k); });
+}
+// Everything the file's root doesn't lead to goes
+function pdeSweep(L, doc){
+  const ctx = doc.context, T = ctx.trailerInfo, seen = new Set(), done = new Set(), todo = [T.Root, T.Info, T.Encrypt, T.ID];
+  while (todo.length) {
+    const v = todo.pop(); if (!v) continue;
+    if (v instanceof L.PDFRef) { if (!seen.has(v)) { seen.add(v); todo.push(ctx.lookup(v)); } continue; }
+    if (v instanceof L.PDFArray) { if (!done.has(v)) { done.add(v); v.asArray().forEach(x => todo.push(x)); } }
+    else if (v instanceof L.PDFDict || v instanceof L.PDFStream) { if (!done.has(v)) { done.add(v); (v.dict instanceof L.PDFDict ? v.dict : v).entries().forEach(([, x]) => todo.push(x)); } }
+    // (something too damaged to read is kept as it was, with whatever it points to)
+    else if (v.data instanceof Uint8Array) { const t = Array.from(v.data, c => String.fromCharCode(c)).join(""); for (const m of t.matchAll(/(\d+)\s+(\d+)\s+R\b/g)) todo.push(L.PDFRef.of(Number(m[1]), Number(m[2]))); }
+  }
+  for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref)) ctx.delete(ref);
+}
 async function pdeBake(L, bytes, edits, opts){
   opts = opts || {};
   const doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
@@ -1227,7 +1316,7 @@ async function pdeBake(L, bytes, edits, opts){
   if (doc.isEncrypted) { const err = new Error("This PDF is locked (encrypted), so it can't be edited here."); err.code = "locked"; throw err; }
   if (opts.fontkit) doc.registerFontkit(pdeFontkit(opts.fontkit));
   const pages = doc.getPages(), std = {}, custom = {};
-  const report = {removed: 0, covered: 0, kept: 0, swapped: 0, mixed: 0, missingFonts: 0, missingImages: 0, fields: 0, fieldsSkipped: 0, annots: 0, qmarks: 0, signed: pdeSigned(L, doc)};
+  const report = {removed: 0, covered: 0, hidden: 0, kept: 0, swapped: 0, mixed: 0, missingFonts: 0, missingImages: 0, fields: 0, fieldsSkipped: 0, annots: 0, qmarks: 0, signed: pdeSigned(L, doc)};
   const stdFont = async k => std[k] || (std[k] = await doc.embedFont(L.StandardFonts[k]));
   async function fontFor(e){
     if (e.ff && opts.fontkit && opts.fonts && opts.fonts[e.ff]) {
@@ -1243,7 +1332,7 @@ async function pdeBake(L, bytes, edits, opts){
   // save (counted, so saving can say so)
   const more = {}; if (opts.fontkit && opts.more) { pdeMoreSet(opts.fontkit, opts.more); for (const k of pdeNeeds(edits)) if (opts.more[k]) more[k] = await doc.embedFont(opts.more[k], {subset: true}); }
   const K = pdeKit(L, more, () => { report.qmarks++; });
-  const byPage = new Map();
+  const byPage = new Map(), outPics = new Set();
   for (const e of edits) { if (e.k === "f" || e.k === "h" || e.k === "m" || e.k === "o" || !(e.p >= 1 && e.p <= pages.length)) continue; if (!byPage.has(e.p)) byPage.set(e.p, []); byPage.get(e.p).push(e); }
   for (const [p, list] of byPage) {
     const pg = pdePage(L, doc, p), page = pg.page, node = pg.node;
@@ -1255,7 +1344,7 @@ async function pdeBake(L, bytes, edits, opts){
     const styI = new Map(); repl.forEach((e, k) => { if (e.k === "p" && e.runs && e.sty) styI.set(k, pdeStyInfo(pg, e)); });
     let hits = regions.map(() => 0), info = regions.map(() => null), wrapQ = ["q\n", "\nQ\n"];
     if (regions.length && content.length) {
-      try { const r = pdeStrip(content, regions, pg.fontOf); content = r.bytes; hits = r.hits; info = r.info; wrapQ = ["q\n".repeat(1 + r.under), "\n" + "Q\n".repeat(r.open) + "Q\n"]; }
+      try { const r = pdeStrip(content, regions, pg.fontOf); content = r.bytes; hits = r.hits; info = r.info; pdeUntwin(L, doc, pg, r.tags); wrapQ = ["q\n".repeat(1 + r.under), "\n" + "Q\n".repeat(r.open) + "Q\n"]; }
       catch (err) { /* left as it was: covered below */ }
     }
     // the PDF's own pictures: moved, resized, swapped or taken out
@@ -1268,8 +1357,13 @@ async function pdeBake(L, bytes, edits, opts){
         else if (e.img) report.missingImages++;
         swap.push({i: e.i, del: !!e.del, m: e.m, name});
       }
-      try { content = pdeImgRewrite(content, pg.xobj, swap); } catch (err) {}
+      const drawn = pdeImages(content, pg.xobj);
+      try { content = pdeImgRewrite(content, pg.xobj, swap); swap.forEach(x => { const im = (x.del || x.name) && drawn.find(y => y.i === x.i); if (im) outPics.add(pdeXRef(L, doc, pg, im.name)); }); } catch (err) {}
     }
+    // covered, but still in the file: part of a picture or a drawing, or words that couldn't be taken out
+    regions.forEach((rg, j) => { if (repl[owner[j]].k === "w" ? pdeOverArt(L, doc, pg, content, rg) : !hits[j]) report.hidden++; });
+    // (a page's small preview, and an app's own copy of the page, would still show it as it was)
+    if (regions.length || pix.length) ["Thumb", "PieceInfo"].forEach(k => node.delete(L.PDFName.of(k)));
     content = concatU8([enc8(wrapQ[0]), content, enc8(wrapQ[1])]);
     // after the page: covers (white-outs, and text that couldn't be taken out), shapes, then text in the PDF's own fonts
     let over = "";
@@ -1519,6 +1613,9 @@ async function pdeBake(L, bytes, edits, opts){
   pdeStamp(doc);
   // (a font that turned out not to be needed, as the PDF's own had the letter, isn't put in)
   if (Array.isArray(doc.fonts)) Object.values(more).forEach(f => { const i = doc.fonts.indexOf(f); if (i >= 0 && !K.used.has(f)) doc.fonts.splice(i, 1); });
+  // what was taken out is really gone from the file, not only from the page
+  outPics.delete(null); if (outPics.size) pdeUnlist(L, doc, outPics);
+  pdeSweep(L, doc);
   // the field pictures were drawn above (or PDF apps were asked to draw them): save mustn't draw them again, which throws on a letter
   // Helvetica can't draw (≈ in an answer) and lost the whole download
   const out = await doc.save({useObjectStreams: !!opts.compress, updateFieldAppearances: false});
@@ -4003,7 +4100,7 @@ function pdrAsk(pages, q, prev, max){
   }
   // a digitally signed PDF: say so before changing it
   async function signedOk(){ return !E.signed || await askBox({title: "This PDF Is Digitally Signed", text: "Changing it will make its digital signature show as no longer valid in PDF apps. Keep the original if you need the signature to stay valid.", yes: "Change It Anyway", no: "Cancel"}); }
-  const missingNote = rp => [rp.qmarks ? `${rp.qmarks} letter${rp.qmarks === 1 ? "" : "s"} the font can't draw became ?` : "", rp.missingFonts ? "a font that isn't on this device was replaced by a similar one" : "", rp.missingImages ? "a picture that isn't on this device was left out" : "", rp.fieldsSkipped ? `${rp.fieldsSkipped} form field${rp.fieldsSkipped === 1 ? "" : "s"} couldn't be filled in` : ""].filter(Boolean).join("; ");
+  const missingNote = rp => [rp.hidden ? "something you covered or changed is part of a picture or drawing, so it's hidden but can still be found in the file" : "", rp.qmarks ? `${rp.qmarks} letter${rp.qmarks === 1 ? "" : "s"} the font can't draw became ?` : "", rp.missingFonts ? "a font that isn't on this device was replaced by a similar one" : "", rp.missingImages ? "a picture that isn't on this device was left out" : "", rp.fieldsSkipped ? `${rp.fieldsSkipped} form field${rp.fieldsSkipped === 1 ? "" : "s"} couldn't be filled in` : ""].filter(Boolean).join("; ");
   let busy = false;
   async function saveVersion(){
     if (busy || !E) return; if (E.ed) commit();
