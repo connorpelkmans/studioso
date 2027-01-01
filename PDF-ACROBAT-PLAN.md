@@ -1,6 +1,6 @@
 # Closing the Acrobat gap: strategy
 
-Written December 31, 2026. A plan only: nothing here is built yet.
+Written December 31, 2026. Only phase 0 is built so far.
 
 **Goal:** Studyboard covers every item on the Acrobat Standard and Pro list, except certified (certificate-based) digital signatures.
 
@@ -10,7 +10,7 @@ Written December 31, 2026. A plan only: nothing here is built yet.
 
 | Feature | Today | Work left | Size | Phase |
 |---|---|---|---|---|
-| Saving edited PDFs | Works | Save clean-up (details kept separately) | S | 0 |
+| Removed text really gone | Done | | S | 0 |
 | Batch / Action Wizard | Batch built, hidden (`PDT_BATCH = false`) | Switch on, then saved recipes | S, then M | 1, 3 |
 | Sharing and review tracking | Peer Review built, off (`PEER_REVIEW_ON = false`). Group Review: groundwork only | Switch on; finish Group Review | S, then M | 1, 3 |
 | OCR without AI | On-device reader exists, but Recognize Text doesn't use it | Connect them, add languages | M | 1 |
@@ -45,9 +45,9 @@ Sizes are relative: S is one contained change; XL is a project with several part
 
 ## 3. Phases 0 and 1: safety, then what's nearly done
 
-### Phase 0: save clean-up
+### Phase 0: save clean-up (done)
 
-Improvements to how edited PDFs are saved, with tests on varied real files. The details are kept outside this file until the work is done.
+Words and pictures taken out with Edit Text, White-Out or Picture are now cleared from the saved file, not only from the page (`pdeSweep`, `pdeUnlist` and `pdeUntwin` in `99-pdf-edit.js`). When something covered is part of a picture or drawing, saving says it can still be found in the file. Removing those too is Permanent Redaction (4.1).
 
 ### Phase 1: switch on and connect
 
