@@ -124278,7 +124278,10 @@ function pdrAsk(pages, q, prev, max){
     if (E.drag && E.drag.kind === "band") { const L = layerOf(E.drag.pg.n); E.drag = null; if (L) L.querySelectorAll(".pde-band,.pde-lnprev").forEach(x => { x.hidden = true; }); }
     two = Object.assign(twoOf(ev), {how: ""}); two.at = [two.x, two.y];
   }, {passive: true, capture: true});
+  // (a finger that's drawing or dragging isn't scrolling: lifted while still moving, it would count as a flick, and the browser drops
+  // the next tap, taking it as a touch to stop the page)
   document.addEventListener("touchmove", ev => {
+    if (E && E.drag && ev.touches.length === 1 && ev.cancelable) { ev.preventDefault(); return; }
     if (!two || ev.touches.length !== 2) return; const n = twoOf(ev), box = $("#pdrPages"); E.justMade = Date.now();
     if (!two.how) two.how = Math.abs(n.d - two.d) > 30 ? "zoom" : Math.hypot(n.x - two.x, n.y - two.y) > 12 ? "move" : "";
     if (two.how === "zoom" || !box) return; if (ev.cancelable) ev.preventDefault(); ev.stopPropagation();
