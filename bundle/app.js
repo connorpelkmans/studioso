@@ -106656,7 +106656,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       <li><b>Patrick Hand</b>, <b>Caveat</b>, <b>Kalam</b> and <b>Gochi Hand</b> typefaces (the Whiteboard's writing styles), by Patrick Wagesreiter, the Caveat Project Authors, Indian Type Foundry and HT Fonts. SIL Open Font License 1.1.</li>
       <li><b>PDF.js</b> (pdfjs-dist 6.4.299), by Mozilla, reads the PDFs you import. Apache License 2.0.</li>
       <li><b>pdf-lib</b> 1.17.1, by Andrew Dillon, writes the PDFs you edit in the reader. MIT License.</li>
-      <li><b>@cantoo/pdf-lib</b> 2.11.1 puts a password on PDFs you download. MIT License; its encryption code comes from Mozilla's PDF.js (Apache License 2.0).</li>
+      <li><b>@cantoo/pdf-lib</b> 2.11.1 puts a password on PDFs you download, and opens locked ones with their password so you can change them. MIT License; its encryption code comes from Mozilla's PDF.js (Apache License 2.0).</li>
       <li><b>fontkit</b> (@pdf-lib/fontkit 1.1.1), by Devon Govett and Andrew Dillon, reads the fonts you add to the PDF editor. MIT License. pdf-lib and fontkit include pako (MIT and zlib License), tslib and a Brotli decoder by Google (Apache License 2.0), ieee754 (BSD 3-Clause License) and other MIT-licensed parts; the full list is in THIRD-PARTY-NOTICES.</li>
       <li><b>fzstd</b> 0.1.1, by Arjun Barrett, unpacks newer Anki files when you import them. MIT License.</li>
       <li><b>Supabase JS</b>, by Supabase, connects to your account. MIT License.</li>
@@ -108976,7 +108976,7 @@ var SBPRO = null;
     forecast: "For each exam: how ready you'll be on the day at your pace, what finishing your prep plan gets you, and the topic to work on next.",
     calsync: "Your classes and shifts come in from Google Calendar or Outlook, so study is never booked over them. Your deadlines and sessions go out.",
     reader: "Open a reading from its task and pick up where you left off. Reading, highlighting and notes from highlights are free; Pro adds Ask, Study and cards from your highlights.",
-    pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, a password, comparing versions and converting files. In Files and under the Reader's More.",
+    pdftools: "Page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks, redacting private words and pictures, a password, comparing versions and converting files. In Files and under the Reader's More.",
     lecture: "Record a class, or add photos of the board or slides. You get a summary, study notes and draft cards that count toward your next exam.",
     writing: "Sources, citations in 10,000+ styles, quotes from your highlights, an outline, and a citation check that fixes what it can, right in your Google Doc or Word file.",
     cmap: "Concept maps are free for everyone. Pro adds every theme and subject style, pictures, videos, any colour, PDF and lecture links, Scan a Drawing, and matching your cards to ideas. Colour by Knowledge is free.",
@@ -109062,7 +109062,7 @@ var SBPRO = null;
     {prod: "class", name: "Capture This Class", line: "On a class in Today's Plan: record it or add slides, and get a summary, notes and cards.", go: viaAct("lec-open"), kw: "record recording lecture audio transcript transcribe microphone slides photos"},
     {prod: "class", name: "Classes", line: "On a course's page: every class you captured, with its notes, recording and cards.", go: onTab("courses"), kw: "lectures recordings past classes catch up missed class"},
     {prod: "class", name: "Reader", line: "Open any PDF, Word or PowerPoint file in Files: highlight it, ask about it, make cards.", go: onTab("files"), kw: "read pdf highlight annotate textbook chapter reading"},
-    {prod: "class", name: "PDF Tools", line: "In Files: merge, split, convert, sign, stamp, number and password-protect PDFs.", go: viaAct("pdt-tools"), kw: "pdf edit merge combine split convert compress sign watermark password word docx rotate pages"},
+    {prod: "class", name: "PDF Tools", line: "In Files: merge, split, convert, sign, stamp, number, redact and password-protect PDFs.", go: viaAct("pdt-tools"), kw: "pdf edit merge combine split convert compress sign watermark password word docx rotate pages redact black out remove private name hide unlock"},
     {prod: "class", name: "Make Cards", line: "In Review: flashcards and questions from your notes, slides, files or a link.", go: viaAct("fc-ai"), kw: "flashcards generate create ai quizlet"},
     {prod: "class", name: "Cards From a Link", line: "In Make Cards, on the Link tab: a YouTube video or web page becomes cards and a note.", go: () => { viaAct("fc-ai")(); setTimeout(() => { const b = dlg.querySelector("#mkTab-link"); if (b) b.click(); }, 200); }, kw: "youtube video url website web page link flashcards"},
     {prod: "assign", name: "Writing Studio", line: "On a paper or essay: sources, quotes, an outline and a citation check, beside your doc.", go: viaAct("cf-view", {id: "writing"}), kw: "essay paper", known: 1},
@@ -129636,7 +129636,7 @@ function reviewMemoryStore(){
   });
   /* PDF Tools, in Files: the one way in to everything that changes a file itself. Convert (and Batch) work on any file; the rest
      work on one PDF, which opens in the Reader with that tool ready (99-pdf-edit.js) */
-  const TOOLS_WHY = "PDF Tools are part of Studyboard Pro: convert files, add page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks and a password, and compare versions. Reading and highlighting are free.";
+  const TOOLS_WHY = "PDF Tools are part of Studyboard Pro: convert files, add page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks and a password, redact private words and pictures, and compare versions. Reading and highlighting are free.";
   const tIco = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const T_CONV = '<path d="M20 11a8 8 0 0 0-14.9-3.9M4 13a8 8 0 0 0 14.9 3.9"/><path d="M4 4v4h4M20 20v-4h-4"/>', T_TOOLS = '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>';
   function toolsOpen(){
@@ -129651,7 +129651,7 @@ function reviewMemoryStore(){
         <h3 class="pdt-h">One PDF</h3>
         ${list.length ? `<label class="f"><span class="lh">PDF</span><select data-pdt="tfile" id="pdtToolFile" aria-label="The PDF to change">${fileOpts(list, last && last.id)}</select></label>
         <div class="pdt-tools">${per.map(t => row(`data-pdt="tool" data-id="${esc(t.id)}"`, t.icon, t.label, t.sub)).join("")}</div>`
-          : `<p class="mini">Add a PDF to Files first. These tools then open it with page numbers, a stamp, a watermark, fields, links, bookmarks or a password ready to add.</p>`}
+          : `<p class="mini">Add a PDF to Files first. These tools then open it with page numbers, a stamp, a watermark, fields, links, bookmarks, redacting or a password ready to use.</p>`}
       </div></div>`);
   }
   function toolGo(id){
