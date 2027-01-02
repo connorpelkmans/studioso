@@ -39,6 +39,9 @@ function devNative(){
     return devPluginReg;
   } catch (e) { return null; }
 }
+// The desktop app has Chrome's interface but not its model: it says it's ready, then only repeats back what it's sent, and turns away
+// anything over about 1,000 tokens ("couldn't start", on every request). So there it's as if it weren't there: Studyboard's own is used
+const DEV_ECHO = /\bElectron\//.test(navigator.userAgent || "");
 async function devProbe(){
   if (DEVAI.probing) return DEVAI.probing;
   DEVAI.probing = (async () => {
@@ -66,7 +69,7 @@ async function devProbe(){
         // (the switch for the cloud model is read at most every 3 hours)
         if (DEVAI.cloud && window.SBFLAGS && typeof SBFLAGS.refresh === "function") SBFLAGS.refresh().catch(() => {});
         if (DEVAI.status === "available") devAppleWarm();
-      } else if (typeof self !== "undefined" && "LanguageModel" in self && window.isSecureContext !== false) {
+      } else if (typeof self !== "undefined" && "LanguageModel" in self && !DEV_ECHO && window.isSecureContext !== false) {
         DEVAI.kind = "chrome"; DEVAI.status = await self.LanguageModel.availability(devOpts(false));
         try { DEVAI.images = (await self.LanguageModel.availability(devOpts(true))) !== "unavailable"; } catch (e) { DEVAI.images = false; }
         // Chrome's isn't usable here: Studyboard's own (WebLLM) if this computer can run it; else the reason for Chrome's
