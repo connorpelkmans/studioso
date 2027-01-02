@@ -301,9 +301,9 @@
     var tot = data.totals || {}, pol = data.versions || {};
     $("st-foot").innerHTML = fmt(tot.accounts) + " accounts in all · " + fmt(tot.invite_rewards) + " free months earned from invites · Update rule: " +
       (pol && Object.keys(pol).length ? "<code>" + esc(JSON.stringify(pol)) + "</code>" : "none (every version syncs)") + ". Days are UTC; today's numbers are so far.";
-    $("st-sub").textContent = "Totals only, the last " + days + " days. No one is tracked.";
+    $("st-sub").textContent = "Totals only, the last " + days + " days. No one is tracked. Reports shows what people chose to send.";
     glance(rows, days, null);
-    loadStarter(days); loadMore(rows, days, loads); loadHoliday(loads); loadStyle(loads);
+    loadStarter(days); loadMore(rows, days, loads); loadHoliday(loads); loadStyle(loads); if (!RP.asked) { RP.asked = true; loadReports(); }
   }
   function widths() { Array.prototype.forEach.call(document.querySelectorAll(".st-hf[data-w]"), function (el) { el.style.width = el.getAttribute("data-w") + "%"; }); }
 
@@ -427,6 +427,89 @@
         '<p class="st-fine">' + fmt(off) + " of " + fmt(all) + " accounts turned their companion off; Share is of the rest. Each theme starts with its first companion, so Picked by Hand shows who people chose themselves, in any theme they've used. Other is a photo theme's, or an extra one.</p>";
     }).catch(function (e) { say("Couldn't load this: " + esc(e && e.message)); });
   }
+
+  /* Reports (supabase-report-inbox.sql): what people wrote in Report a Bug or Send Feedback. Everything in one comes from whoever sent it,
+     so it's only ever shown as text (esc), and a screenshot only as a picture. */
+  var RP = {asked: false, n: 0, list: [], more: false, status: {}, category: {}};
+  var RP_STATUS = {"new": "New", seen: "Seen", fixed: "Fixed", wontfix: "Won't Fix"}, RP_KIND = {bug: "Broken", ai: "AI Response", idea: "Idea", confusing: "Confusing", other: "Other"};
+  var RP_INFO = {version: "App version", build: "Build", tab: "Page", plan: "Plan", platform: "System", ua: "Browser", screen: "Screen", lang: "Language", theme: "Theme", dark: "Light or dark", standalone: "Installed",
+    online: "Online", signedIn: "Signed in", desktop: "Desktop app", iosVersion: "iPhone app", ai: "AI feature", at: "Written", ref: "Reference", trimmed: "Shortened"};
+  var rpMissing = function (e) { return /does not exist|PGRST202|42883|42P01/.test(e.message + " " + e.code); };
+  function loadReports(more) {
+    var mine = ++RP.n, note = $("st-rp-note"), last = more && RP.list[RP.list.length - 1];
+    note.textContent = "Loading…"; $("st-rp-more").disabled = true;
+    return sb.rpc("studyboard_reports", {p_status: $("st-rp-status").value || null, p_category: $("st-rp-kind").value || null, p_search: $("st-rp-q").value.trim() || null, p_after: last ? last.id : null, p_limit: 25}).then(function (res) {
+      if (mine !== RP.n) return;
+      $("st-rp-more").disabled = false;
+      if (res.error) { note.innerHTML = rpMissing(res.error) ? "Run <code>supabase-bug-reports.sql</code>, then <code>supabase-report-inbox.sql</code>, to see this." : "Couldn't load the reports: " + esc(res.error.message); if (!more) { RP.list = []; $("st-rp-list").innerHTML = ""; $("st-rp-more").hidden = true; } return; }
+      var d = res.data || {}, got = d.reports || [], from = more ? RP.list.length : 0;
+      RP.list = more ? RP.list.concat(got) : got; RP.more = !!d.more; RP.status = d.status || {}; RP.category = d.category || {};
+      var html = got.map(function (r, i) { return reportHtml(r, from + i); }).join("");
+      if (more) $("st-rp-list").insertAdjacentHTML("beforeend", html); else $("st-rp-list").innerHTML = html;
+      $("st-rp-more").hidden = !RP.more; rpCounts();
+      // the keyboard goes on to the first of the new ones (the button may be gone)
+      if (more && got.length) { var c = $("st-rp-list").children[from]; if (c) c.focus({preventScroll: true}); }
+    }).catch(function (e) { if (mine === RP.n) { $("st-rp-more").disabled = false; note.textContent = "Couldn't load the reports: " + (e && e.message); } });
+  }
+  function rpCounts() {
+    var all = Object.keys(RP.status).reduce(function (a, k) { return a + Number(RP.status[k] || 0); }, 0), fresh = Number(RP.status["new"] || 0), b = $("st-t-reports-n");
+    b.hidden = !fresh; b.innerHTML = fresh ? fmt(fresh) + '<span class="st-sr"> new</span>' : "";
+    [["st-rp-status", RP.status, RP_STATUS], ["st-rp-kind", RP.category, RP_KIND]].forEach(function (x) {
+      Array.prototype.forEach.call($(x[0]).options, function (o) { o.textContent = (o.value ? x[2][o.value] : "All") + " (" + fmt(o.value ? x[1][o.value] : all) + ")"; }); });
+    var narrowed = $("st-rp-status").value || $("st-rp-kind").value || $("st-rp-q").value.trim();
+    $("st-rp-note").textContent = !all ? "No reports yet." : !RP.list.length ? "No reports match." : "Showing " + fmt(RP.list.length) + (RP.more ? ", with more below" : narrowed ? " that match" : "") + ". " + fmt(fresh) + " of " + fmt(all) + " still new.";
+  }
+  function reportHtml(r, i) {
+    var info = r.info && typeof r.info === "object" ? r.info : {}, errs = Array.isArray(info.errors) ? info.errors : [], when = new Date(r.at);
+    var val = function (v) { return v === true ? "Yes" : v === false ? "No" : v && typeof v === "object" ? Object.keys(v).map(function (k) { return v[k]; }).join(" ") : String(v); };
+    var keys = Object.keys(info).filter(function (k) { return k !== "errors" && info[k] !== "" && info[k] != null; });
+    var order = Object.keys(RP_INFO); keys.sort(function (a, b) { return (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99); });
+    var facts = [info.version ? "Version " + info.version : "", info.tab ? "On " + info.tab : "", info.plan ? "Plan: " + info.plan : "", r.account ? "Signed in" : "No account"].filter(Boolean);
+    return '<article class="st-card st-rp" tabindex="-1" data-i="' + i + '" data-status="' + esc(r.status) + '" aria-label="' + esc((RP_KIND[r.category] || r.category) + ", " + when.toLocaleDateString()) + '">' +
+      '<div class="st-rp-top"><b class="st-rp-kind">' + esc(RP_KIND[r.category] || r.category) + '</b><time datetime="' + esc(r.at) + '">' + esc(when.toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"})) + "</time>" +
+        '<label class="st-rp-mark"><span class="st-sr">Status</span><select data-rp="mark">' + Object.keys(RP_STATUS).map(function (k) { return '<option value="' + k + '"' + (k === r.status ? " selected" : "") + ">" + esc(RP_STATUS[k]) + "</option>"; }).join("") + "</select></label></div>" +
+      '<p class="st-rp-text">' + esc(r.message) + "</p>" +
+      (r.steps ? '<h3 class="st-rp-h">' + (r.category === "ai" ? "The AI Response" : "Steps to Make It Happen") + '</h3><p class="st-rp-text">' + esc(r.steps) + "</p>" : "") +
+      '<p class="st-rp-facts">' + facts.map(esc).join(" · ") + "</p>" +
+      (r.email ? '<p class="st-rp-facts">You can email them: <a href="mailto:' + encodeURIComponent(r.email).replace(/%40/g, "@") + '?subject=Your%20Studyboard%20report">' + esc(r.email) + "</a></p>" : "") +
+      (r.shot ? '<button type="button" class="btn st-rp-shot" data-rp="shot">Show Screenshot</button>' : "") +
+      '<details><summary>Technical Details' + (errs.length ? " (" + fmt(errs.length) + (errs.length === 1 ? " error)" : " errors)") : "") + "</summary>" +
+        (errs.length ? '<h3 class="st-rp-h">Recent Errors</h3><ul class="st-rp-errs">' + errs.map(function (e) { e = e && typeof e === "object" ? e : {m: e}; return "<li><code>" + esc(e.m) + "</code>" + (e.ago ? " <small>" + esc(e.ago) + " before</small>" : "") + "</li>"; }).join("") + "</ul>" : "") +
+        "<dl>" + keys.map(function (k) { return "<dt>" + esc(RP_INFO[k] || k) + "</dt><dd>" + esc(val(info[k])) + "</dd>"; }).join("") + "<dt>Report ID</dt><dd>" + esc(r.id) + "</dd></dl></details>" +
+      '<p class="st-fine st-rp-say" role="status"></p></article>';
+  }
+  var rpOf = function (el) { var c = el.closest(".st-rp"); return c ? {card: c, r: RP.list[Number(c.getAttribute("data-i"))], say: c.querySelector(".st-rp-say")} : null; };
+  // the status: the card stays where it is, even when it no longer matches what's being looked at, so a wrong pick is easy to put back
+  $("st-rp-list").addEventListener("change", function (e) {
+    if (e.target.getAttribute("data-rp") !== "mark") return;
+    var x = rpOf(e.target), sel = e.target, to = sel.value, was = x.r.status; x.say.textContent = ""; sel.disabled = true;
+    var back = function (t) { sel.disabled = false; sel.value = was; x.say.textContent = t; };
+    sb.rpc("studyboard_report_mark", {p_id: x.r.id, p_status: to}).then(function (res) {
+      if (res.error) { back("Couldn't save that: " + res.error.message); return; }
+      if (res.data === false) { back("This report was already deleted."); return; }
+      sel.disabled = false; x.r.status = to; x.card.setAttribute("data-status", to); x.say.textContent = "Marked " + RP_STATUS[to] + ".";
+      RP.status[was] = Math.max(0, Number(RP.status[was] || 0) - 1); RP.status[to] = Number(RP.status[to] || 0) + 1; rpCounts();
+    }).catch(function (err) { back("Couldn't save that: " + (err && err.message)); });
+  });
+  $("st-rp-list").addEventListener("click", function (e) {
+    var b = e.target.closest('[data-rp="shot"]'); if (!b) return;
+    var x = rpOf(b), img = x.card.querySelector(".st-rp-img");
+    if (img) { img.hidden = !img.hidden; b.textContent = img.hidden ? "Show Screenshot" : "Hide Screenshot"; return; }
+    b.disabled = true; x.say.textContent = "Loading…";
+    sb.rpc("studyboard_report_shot", {p_id: x.r.id}).then(function (res) {
+      b.disabled = false;
+      if (res.error) { x.say.textContent = "Couldn't load the screenshot: " + res.error.message; return; }
+      if (!/^data:image\/(jpeg|png|webp|gif);base64,/.test(res.data || "")) { x.say.textContent = res.data ? "This screenshot isn't a picture that can be shown." : "The screenshot was deleted."; return; }
+      var i = document.createElement("img"); i.className = "st-rp-img"; i.alt = "Screenshot sent with this report"; i.src = res.data; b.insertAdjacentElement("afterend", i);
+      b.textContent = "Hide Screenshot"; x.say.textContent = "";
+    }).catch(function (err) { b.disabled = false; x.say.textContent = "Couldn't load the screenshot: " + (err && err.message); });
+  });
+  var rpWait = 0;
+  $("st-rp-status").addEventListener("change", function () { loadReports(); });
+  $("st-rp-kind").addEventListener("change", function () { loadReports(); });
+  $("st-rp-q").addEventListener("input", function () { clearTimeout(rpWait); rpWait = setTimeout(loadReports, 300); });
+  $("st-rp-bar").addEventListener("submit", function (e) { e.preventDefault(); clearTimeout(rpWait); loadReports(); });
+  $("st-rp-more").addEventListener("click", function () { loadReports(true); });
 
   /* The tabs. The one that's open is in the address (stats/#plans), so a reload or a bookmark comes back to it. */
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".st-tabs [role=tab]"));

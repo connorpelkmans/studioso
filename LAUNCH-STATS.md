@@ -25,6 +25,7 @@ All of this lives in `supabase-launch.sql` (the database) and `src/js/99-launch.
 | Usage | What do they use? |
 | Plans | Who pays, and what happens after the free weeks? |
 | Feedback | What do they say? |
+| Reports | What exactly did they write, and which are still to do? |
 | Health | Is it fast, and is a version crashing? |
 | All Numbers | Every day's totals in one table |
 
@@ -112,6 +113,12 @@ Days are UTC. Each night at 00:20 the job saves yesterday's totals and deletes t
 On the **Usage** tab: how many accounts have each theme and companion on right now, how many of those saved something in the last 30 days, and how many pay. It's counted from the settings each account already keeps, so it covers everyone at once and nothing new is collected. Your Photo themes are one line. Devices without an account aren't counted. The file runs by itself when it changes on main.
 
 The names are in `website/stats/names.js`. After adding or renaming a theme or companion, run `UPDATE=1 node tests/stats-names.e2e.js` (without `UPDATE` it fails when the file is out of date).
+
+### Bug reports and feedback (`supabase-report-inbox.sql`)
+
+The **Reports** tab (`stats/#reports`) shows every report in full: the message, the steps (or the AI response), the technical details and recent errors, and the screenshot when you ask for it. Filter by status or kind, search, and mark each one New, Seen, Fixed or Won't Fix. The number on the tab is how many are still new. It lists every report kept, not only the chosen period's, and your own accounts' too.
+
+Only the `stats_viewers` emails can read or mark one; the page can't change anything else about a report or delete it. It says whether the sender was signed in, never who they are, and gives their email only when they ticked "You can email me about this". The file runs by itself when it changes on main.
 
 ### Leaving accounts out
 

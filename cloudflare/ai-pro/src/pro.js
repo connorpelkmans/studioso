@@ -138,7 +138,8 @@ export async function studentCapOf(token, env, fetchFn = fetch, now = Date.now()
   try {
     const res = await fetchFn(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/my_ai_cap",
       { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" }, body: "{}" });
-    if (res.ok) { const c = Number(await res.json().catch(() => null)); v = Number.isFinite(c) && c >= 0 ? c : null; }
+    // (no limit of their own comes back as null, and Number(null) is 0, which would read as a limit of nothing)
+    if (res.ok) { const j = await res.json().catch(() => null), c = j == null || j === "" ? NaN : Number(j); v = Number.isFinite(c) && c >= 0 ? c : null; }
   } catch (e) { v = null; }
   if (seen.size > 4000) seen.clear();
   seen.set("c:" + token, { v, until: now + 2 * 60000 });

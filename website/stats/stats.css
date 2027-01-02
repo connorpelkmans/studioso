@@ -75,3 +75,31 @@
 .st-hb .st-hf[data-w="0.0"]{min-width:0}
 @media (max-width:520px){.st-tabs button{font-size:14px;padding:11px 10px}}
 .st-gap { margin-top: 14px; }
+/* Reports */
+.st-badge{display:inline-block;margin-left:7px;padding:2px 7px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-size:12px;line-height:1.3;font-variant-numeric:tabular-nums}
+.st-rp-bar{display:flex;flex-wrap:wrap;gap:10px 14px;margin:0}
+.st-rp-bar label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--muted)}
+.st-rp-bar select,.st-rp-bar input,.st-rp-mark select{font:inherit;font-weight:500;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;min-width:0}
+.st-rp-find{flex:1 1 240px}
+.st-rp-find input{flex:1;width:100%}
+#st-rp-list{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.st-rp{min-width:0}
+.st-rp[data-status="new"]{border-left:4px solid var(--accent)}
+.st-rp-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}
+.st-rp-top time{color:var(--muted);font-size:13.5px}
+.st-rp-mark{margin-left:auto}
+.st-rp .st-rp-text{margin:8px 0 0;font-size:15.5px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-width:80ch}
+.st-rp .st-rp-h{margin:14px 0 0;font-size:13px;color:var(--muted)}
+.st-rp .st-rp-facts{margin:10px 0 0;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+.st-rp-shot{margin-top:12px}
+.st-rp-img{display:block;max-width:100%;height:auto;margin-top:12px;border:1px solid var(--line);border-radius:10px}
+.st-rp-img[hidden]{display:none}
+.st-rp details{margin-top:10px;font-size:13.5px}
+.st-rp summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8px 0}
+.st-rp dl{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:5px 12px;margin:10px 0 0}
+.st-rp dt{color:var(--muted)}
+.st-rp dd{margin:0;overflow-wrap:anywhere}
+.st-rp-errs{margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere}
+.st-rp-errs small{color:var(--muted)}
+.st-rp-say:empty{display:none}
+.st-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
