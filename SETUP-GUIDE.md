@@ -636,6 +636,7 @@ Settings has **Report a Bug or Send Feedback** (also in Search Everywhere). Peop
 
 ### Reading your reports
 
+- **The stats page:** open **studyboardapp.com/website/stats/#reports**, signed in with an email on the stats list (see `LAUNCH-STATS.md`). It shows each report in full with its screenshot, and you can mark it seen or fixed there. The ways below work too.
 - **Table Editor:** open **Table Editor > bug_reports**. Newest first; sort by `created_at`. `diagnostics` holds the version, browser and recent errors.
 - **SQL Editor:** run `select * from public.bug_reports_inbox limit 50;` for a tidy list (no screenshots). To see one screenshot, run `select screenshot from public.bug_reports where id = '...';` and paste the value into a browser address bar.
 - **Mark one handled:** `update public.bug_reports set status = 'fixed' where id = '...';`

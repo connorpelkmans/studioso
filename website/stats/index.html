@@ -37,6 +37,7 @@
         <button type="button" role="tab" id="st-t-use" data-tab="use" aria-controls="st-p-use" aria-selected="false" tabindex="-1">Usage</button>
         <button type="button" role="tab" id="st-t-plans" data-tab="plans" aria-controls="st-p-plans" aria-selected="false" tabindex="-1">Plans</button>
         <button type="button" role="tab" id="st-t-feedback" data-tab="feedback" aria-controls="st-p-feedback" aria-selected="false" tabindex="-1">Feedback</button>
+        <button type="button" role="tab" id="st-t-reports" data-tab="reports" aria-controls="st-p-reports" aria-selected="false" tabindex="-1">Reports<span class="st-badge" id="st-t-reports-n" hidden></span></button>
         <button type="button" role="tab" id="st-t-health" data-tab="health" aria-controls="st-p-health" aria-selected="false" tabindex="-1">Health</button>
         <button type="button" role="tab" id="st-t-numbers" data-tab="numbers" aria-controls="st-p-numbers" aria-selected="false" tabindex="-1">All Numbers</button>
       </div>
@@ -137,8 +138,20 @@
       <h2 class="st-h">Messages</h2>
       <div class="st-tiles st-tiles-3" id="st-fb-tiles"></div>
       <div class="st-split">
-        <section class="st-card"><h3>Feedback and Bug Reports</h3><p>This period, by kind (still new in brackets)</p><div id="st-feedback"></div></section>
+        <section class="st-card"><h3>Feedback and Bug Reports</h3><p>This period, by kind (still new in brackets)</p><div id="st-feedback"></div><p class="st-fine"><a href="#reports">Read the Reports</a></p></section>
       </div>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-reports" aria-labelledby="st-t-reports" tabindex="0" hidden>
+      <h2 class="st-h">Bug Reports and Feedback</h2>
+      <p class="st-note">Everything sent with Report a Bug or Send Feedback, newest first, whatever period is chosen above. Reports are kept 180 days and their screenshots 30.</p>
+      <form class="st-rp-bar" id="st-rp-bar" role="search">
+        <label>Status <select id="st-rp-status"><option value="">All</option><option value="new">New</option><option value="seen">Seen</option><option value="fixed">Fixed</option><option value="wontfix">Won't Fix</option></select></label>
+        <label>Kind <select id="st-rp-kind"><option value="">All</option><option value="bug">Broken</option><option value="ai">AI Response</option><option value="idea">Idea</option><option value="confusing">Confusing</option><option value="other">Other</option></select></label>
+        <label class="st-rp-find">Search <input type="search" id="st-rp-q" maxlength="200" autocomplete="off" placeholder="Words, email or version"></label>
+      </form>
+      <p class="st-fine" id="st-rp-note" role="status"></p>
+      <div id="st-rp-list"></div>
+      <button type="button" class="btn st-gap" id="st-rp-more" hidden>Show More</button>
       </div>
       <div class="st-panel" role="tabpanel" id="st-p-health" aria-labelledby="st-t-health" tabindex="0" hidden>
       <h2 class="st-h">Health</h2>

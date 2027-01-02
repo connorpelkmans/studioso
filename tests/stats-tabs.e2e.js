@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, ".."), SITE = "https://site.test", SHOTS = pro
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml"};
 const day = k => new Date(Date.now() - k * 864e5).toISOString().slice(0, 10);
-const TABS = ["overview", "new", "back", "use", "plans", "feedback", "health", "numbers"];
+const TABS = ["overview", "new", "back", "use", "plans", "feedback", "reports", "health", "numbers"];
 const NEW = ["st-journey", "st-signin", "st-recent", "st-connect", "st-lms", "st-plan-mix", "st-after"];
 function launch(days) {
   const rows = [], cohorts = [], usage = [];
@@ -38,9 +38,24 @@ const STYLE = {accounts: 1800, active: 900, off: 200, themes: [{skin: "classic",
   picked: [{theme: "ocean", slot: 1, n: 260}, {theme: "plain", slot: 1, n: 180}, {theme: "sakura", slot: 2, n: 12}, {theme: "ph-x", slot: 1, n: 3}]};
 const EMPTY = {today: {}, days: [{day: day(1), signups: 0, active_accounts: 0}], cohorts: [], totals: {accounts: 1}, versions: {}};
 const EMPTY_MORE = {days: 30, previous: {days: 0, signups: 0}, journey: {signups: 0}, signin: [], after: {ended: 0}, plan: {paying: 0}, now_day: day(1), then_day: day(1), now: {recent: {never: 0}}, then: {}};
-const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
+// reports people sent: one trying to be HTML, an AI response, and enough for a second page
+const PX = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const REPORTS = [{id: "r1", category: "bug", status: "new", message: "The timer stops.\n<img src=x onerror=\"window.__HACK=1\"><script>window.__HACK=1</script> " + "verylongword".repeat(30), steps: "1. Start the timer\n2. Lock the phone", email: "student@example.com", account: true, shot: true,
+    info: {version: "1.15.11", tab: "focus", plan: "free", ua: "Mozilla/5.0 <b>Safari</b>", online: true, desktop: {platform: "darwin", version: "1.15.11"}, errors: [{ago: "12s", k: "error", m: "TypeError: x is <i>not</i> a function"}]}},
+  {id: "r2", category: "ai", status: "seen", message: "This answer was wrong", steps: "Mitochondria make light", email: null, account: false, shot: false, info: {version: "1.15.10", errors: []}}]
+  .concat(Array.from({length: 28}, (_, i) => ({id: "o" + i, category: "idea", status: "fixed", message: "Idea number " + i, steps: null, email: null, account: true, shot: false, info: null}))).map((r, i) => Object.assign({at: new Date(Date.now() - i * 36e5).toISOString()}, r));
+const INBOX = `(() => { const R = ${JSON.stringify(REPORTS).replace(/<\//g, "<\\/")}; const tally = k => R.reduce((a, r) => (a[r[k]] = (a[r[k]] || 0) + 1, a), {});
+  window.__INBOX = (fn, a) => { if (window.__MORE === "missing") return {data: null, error: {code: "PGRST202", message: "Could not find the function"}};
+    if (window.__FAIL) return {data: null, error: {message: "no connection"}};
+    if (fn === "studyboard_report_shot") return {data: ${JSON.stringify(PX)}, error: null};
+    if (fn === "studyboard_report_mark") { const r = R.find(x => x.id === a.p_id); if (r) r.status = a.p_status; return {data: !!r, error: null}; }
+    if (window.__LAUNCH.any.totals && window.__LAUNCH.any.totals.accounts === 1) return {data: {reports: [], more: false, status: {}, category: {}}, error: null};
+    let l = R.filter(r => (!a.p_status || r.status === a.p_status) && (!a.p_category || r.category === a.p_category) && (!a.p_search || r.message.toLowerCase().includes(a.p_search.toLowerCase())));
+    if (a.p_after) l = l.slice(l.findIndex(r => r.id === a.p_after) + 1);
+    return {data: {reports: l.slice(0, 25), more: l.length > 25, status: tally("status"), category: tally("category")}, error: null}; }; })();`;
+const STUB = INBOX + `window.__CALLS = []; window.supabase = {createClient: () => ({
   auth: {getSession: async () => ({data: {session: {user: {email: "owner@example.com"}}}})},
-  rpc: async (fn, a) => { window.__CALLS.push([fn, a && a.p_days]); return fn === "studyboard_launch_stats" ? {data: window.__LAUNCH[a.p_days] || window.__LAUNCH.any, error: null}
+  rpc: async (fn, a) => { window.__CALLS.push([fn, a && a.p_days]); if (/^studyboard_report/.test(fn)) return JSON.parse(JSON.stringify(window.__INBOX(fn, a))); return fn === "studyboard_launch_stats" ? {data: window.__LAUNCH[a.p_days] || window.__LAUNCH.any, error: null}
     : fn === "studyboard_more_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__MORE[a.p_days] || window.__MORE.any, error: null}) : fn === "studyboard_style_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__STY, error: null}) : fn === "studyboard_holiday_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__HOL, error: null}) : {data: {}, error: null}; }
 })};`;
 (async () => {
@@ -67,7 +82,7 @@ const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
   const L = {30: launch(30), 182: launch(182), 364: launch(364), any: launch(30)}, M = {30: more(30), 364: more(364), any: more(30)};
   try {
     let {ctx, page} = await open(1280, 900, L, M);
-    ok((await shown(page)).join() === "overview" && (await page.$$eval("[role=tab]", t => t.map(x => x.dataset.tab).join())) === TABS.join(), "8 tabs, starting on Overview, one shown at a time");
+    ok((await shown(page)).join() === "overview" && (await page.$$eval("[role=tab]", t => t.map(x => x.dataset.tab).join())) === TABS.join(), "9 tabs, starting on Overview, one shown at a time");
     ok(await page.evaluate(() => [...document.querySelectorAll("#st-body [id^=st-]")].every(e => !/^st-(t|p)-/.test(e.id) ? e.closest(".st-panel") : true)), "every figure is in a tab");
     for (const t of TABS) {
       await page.click(`#st-t-${t}`);
@@ -75,7 +90,29 @@ const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
       ok(!/NaN|undefined|null|Infinity/.test(await text(page, "st-p-" + t)), t + ": no broken numbers " + ((await text(page, "st-p-" + t)).match(/.{0,60}(NaN|undefined|null|Infinity).{0,30}/) || [""])[0]);
       await page.screenshot({path: path.join(SHOTS, `desktop-${t}.png`), fullPage: true});
     }
-    await page.focus("#st-t-numbers"); await page.keyboard.press("ArrowRight");
+    // Reports
+    const note = () => text(page, "st-rp-note"), cards = () => page.$$eval(".st-rp", c => c.length), until = (fn, a) => page.waitForFunction(fn, a, {timeout: 5000});
+    await page.click("#st-t-feedback"); await page.click('#st-p-feedback a[href="#reports"]'); await until(() => !document.getElementById("st-p-reports").hidden);
+    ok(await cards() === 25 && /1 of 30 still new/.test(await note()) && /^1/.test(await text(page, "st-t-reports-n")), "Reports: the newest 25, and how many are new, on the tab too: " + await note());
+    const c1 = await page.evaluate(() => document.querySelector(".st-rp").innerText);
+    ok(/The timer stops\.\n<img src=x/.test(c1) && /2\. Lock the phone/.test(c1) && /student@example\.com/.test(c1) && /Version 1\.15\.11 · On focus · Plan: free · Signed in/.test(c1), "a report is there in full, with its line breaks");
+    ok(await page.evaluate(() => !window.__HACK && !document.querySelector(".st-rp img, .st-rp script, .st-rp i, .st-rp dd b")), "HTML in a report is only ever text");
+    await page.click(".st-rp summary"); ok(/TypeError: x is <i>not<\/i> a function/.test(await page.textContent(".st-rp details")) && /Desktop app\s*darwin 1\.15\.11/.test(await page.evaluate(() => document.querySelector(".st-rp details").innerText)), "technical details and recent errors");
+    ok(/The AI Response/.test(await page.textContent(".st-rp:nth-child(2)")) && !(await page.locator(".st-rp:nth-child(2) [data-rp=shot]").count()), "a reported AI response is named as one; no screenshot button without a screenshot");
+    await page.click("[data-rp=shot]"); await until(() => { const i = document.querySelector(".st-rp-img"); return i && i.complete && i.naturalWidth > 0; }); ok(true, "the screenshot shows, allowed by the page's own security rules");
+    await page.click("[data-rp=shot]"); ok(await page.locator(".st-rp-img").isHidden(), "and hides");
+    await page.screenshot({path: path.join(SHOTS, "desktop-reports-open.png")});
+    await page.click("#st-rp-more"); await until(() => document.querySelectorAll(".st-rp").length === 30);
+    ok(await page.locator("#st-rp-more").isHidden() && await page.evaluate(() => document.activeElement === document.querySelectorAll(".st-rp")[25]), "Show More adds the rest, and the keyboard goes on from there");
+    await page.evaluate(() => { window.__FAIL = 1; }); await page.selectOption(".st-rp [data-rp=mark]", "fixed"); await until(() => /Couldn't save/.test(document.querySelector(".st-rp-say").textContent));
+    ok(await page.inputValue(".st-rp [data-rp=mark]") === "new" && /1 of 30/.test(await note()), "a mark that didn't save goes back and says so"); await page.evaluate(() => { window.__FAIL = 0; });
+    await page.selectOption(".st-rp [data-rp=mark]", "fixed"); await until(() => /Marked Fixed/.test(document.querySelector(".st-rp-say").textContent));
+    ok(/0 of 30 still new/.test(await note()) && await page.locator("#st-t-reports-n").isHidden(), "Fixed: saved, and the counts follow");
+    await page.selectOption("#st-rp-status", "seen"); await until(() => document.querySelectorAll(".st-rp").length === 1); ok(/This answer was wrong/.test(await text(page, "st-rp-list")), "by status");
+    await page.selectOption("#st-rp-status", ""); await page.fill("#st-rp-q", "NUMBER 27"); await until(() => document.querySelectorAll(".st-rp").length === 1); ok(/Idea number 27/.test(await text(page, "st-rp-list")), "search");
+    await page.fill("#st-rp-q", "nothing like it"); await until(() => /No reports match/.test(document.getElementById("st-rp-note").textContent)); ok(await cards() === 0, "nothing found says so");
+    await page.fill("#st-rp-q", ""); await until(() => document.querySelectorAll(".st-rp").length === 25);
+    await page.click("#st-t-numbers"); await page.focus("#st-t-numbers"); await page.keyboard.press("ArrowRight");
     ok((await shown(page)).join() === "overview" && await page.evaluate(() => document.activeElement.id === "st-t-overview" && document.activeElement.tabIndex === 0), "arrow keys move between tabs and wrap around");
     await page.keyboard.press("End"); ok((await shown(page)).join() === "numbers", "End goes to the last tab");
     // further down one tab, the next one starts at its top, under the row
@@ -116,10 +153,11 @@ const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
     ok(!page.errs.length, "no page errors on a phone: " + page.errs.join(" | ")); await ctx.close();
 
     ({ctx, page} = await open(1280, 900, {any: EMPTY}, {any: EMPTY_MORE}));
-    ok(!/NaN|undefined|null|Infinity/.test(await text(page, "st-body")) && /No one is paying yet/.test(await text(page, "st-plan-mix")) && !page.errs.length, "with next to no data: plain notes, no broken numbers: " + page.errs.join(" | ") + ((await text(page, "st-body")).match(/.{60}(NaN|undefined|null|Infinity).{20}/g) || []).join(" / "));
+    ok(!/NaN|undefined|null|Infinity/.test(await text(page, "st-body")) && /No one is paying yet/.test(await text(page, "st-plan-mix")) && /No reports yet/.test(await text(page, "st-rp-note")) && !page.errs.length, "with next to no data: plain notes, no broken numbers: " + page.errs.join(" | ") + ((await text(page, "st-body")).match(/.{60}(NaN|undefined|null|Infinity).{20}/g) || []).join(" / "));
     await ctx.close();
     ({ctx, page} = await open(1280, 900, L, "missing"));
     ok((await Promise.all(NEW.map(i => text(page, i)))).every(t => /Run supabase-stats-more\.sql to see this/.test(t)) && /New Accounts/.test(await text(page, "st-glance")) && !page.errs.length, "before the SQL is run: those cards say so, the rest works");
+    ok(/supabase-report-inbox\.sql/.test(await text(page, "st-rp-note")), "and so does Reports");
     await ctx.close();
     // the website carries where a visit came from in its links to the app, stores nothing, and not with Global Privacy Control
     const link = async (url, referer, gpc) => {
