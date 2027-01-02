@@ -13,6 +13,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
 const UA = {
   chromeMac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
   edge: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 Edg/146.0.0.0",
+  desktop: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Studyboard/1.15.10 Chrome/152.0.0.0 Electron/44.10.0 Safari/537.36",
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
   android: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36",
   ipad: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
@@ -60,6 +61,11 @@ const UA = {
   ok(R.st.kind === "chrome" && /Studyboard AI Free 8GB \(Microsoft's Phi-4-mini\) runs right here/.test(t) && /Edge's built-in AI \(Microsoft's Phi-4-mini\)/.test(tier) && !/Chrome's built-in AI|Gemini Nano/.test(t + tier), "Edge's own built-in AI is named as Edge's: " + (t.match(/[^.]*runs right here/) || [""])[0] + " | " + (tier.match(/[^.\n]*built-in AI[^.]*/) || [""])[0]); await R.ctx.close();
   R = await open({ua: UA.chromeMac, gpu: false, mem: 8});
   { const tx = await setupText(R.p); ok(/doesn.t support WebGPU/.test(tx), "a browser without WebGPU: AI Features says why, and which browsers can: " + JSON.stringify(R.st) + " " + (tx.match(/[^\n]*(WebGPU|built-in AI|key below)[^\n]*/) || [""])[0]); } await R.ctx.close();
+  // the desktop app: Chrome's interface is there and says it's ready, but there's no model behind it (every request "couldn't start")
+  R = await open({ua: UA.desktop, gpu: true, mem: 16, lm: true});
+  ok(R.st.kind === "webllm" && /gemma-4/.test(R.st.model) && R.st.status === "downloadable", "the desktop app: Studyboard's own free AI to download, not Chrome's stand-in: " + JSON.stringify(R.st)); await R.ctx.close();
+  R = await open({ua: UA.desktop, gpu: false, mem: 16, lm: true});
+  ok(R.st.kind !== "chrome" && R.st.status !== "available", "the desktop app on a computer that can't run it: not said to be ready: " + JSON.stringify(R.st)); await R.ctx.close();
   await b.close(); server.close();
   console.log(`\nai-device-browsers.e2e: ${n - fails}/${n} passed`); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
